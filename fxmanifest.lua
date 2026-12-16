@@ -7,7 +7,7 @@ ox_lib 'locale'
 name 'blaze_banking'
 author 'Blaze Scriptworks (fork of Renewed-Banking by uShifty)'
 description 'Blaze Banking: Renewed-Banking with a new app, cards and department cards, pay stubs, payroll, savings, bills and a city view'
-version '1.2.0'
+version '1.2.1'
 license 'CC-BY-NC-SA-4.0'
 repository 'Strightblazing/blaze_banking'
 

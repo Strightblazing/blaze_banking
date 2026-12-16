@@ -27,6 +27,17 @@ end
 
 local function startOpen(kind, index)
     if isOpen then return end
+    -- ATMs that need a card: say so straight away when you carry no bank card (department cards can't take cash)
+    if kind == 'atm' then
+        local atm = lib.callback.await('blaze_banking:server:atmCards', false) or {}
+        if atm.requireCard then
+            local usable = false
+            for _, c in ipairs(atm.cards or {}) do if c.kind ~= 'dept' then usable = true break end end
+            if not usable then
+                return lib.notify({ title = Config.bankName, description = 'You don\'t have a bank card, so you can\'t use the ATM. Get one at a bank branch.', type = 'error' })
+            end
+        end
+    end
     TaskStartScenarioInPlace(cache.ped, 'PROP_HUMAN_ATM', 0, true)
     local ok = progressBar({
         label = kind == 'atm' and locale('open_atm') or locale('open_bank'),

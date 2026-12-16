@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 (2026-12-16)
+
+- The screen no longer flashes on every key while typing a PIN or a search (the fade-in only plays when the screen changes).
+- Using an ATM without a bank card now says so straight away (ox_lib notify) instead of playing the animation first.
+
 ## 1.2.0 (2026-12-16)
 
 - **Wallet:** a `blaze_wallet` item (ox_inventory container) that holds only what's listed in `Config.wallet.items`

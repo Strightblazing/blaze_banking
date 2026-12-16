@@ -105,6 +105,7 @@ function close() {
   modalEl.innerHTML = '';
   root.classList.add('hidden');
   S.view = null;
+  lastScreen = null;
   post('close');
 }
 
@@ -147,8 +148,17 @@ const acctLabel = (a) => (a.kind === 'personal' ? 'Personal checking' : a.name);
 const kindLabel = (a) => ({ personal: 'Personal checking', savings: 'Savings', shared: 'Shared', society: 'Society', gang: 'Gang' }[a.kind] || a.kind);
 
 /* ---------- views ---------- */
+// The fade-in plays only when the screen or tab changes, not on every redraw (typing a PIN or a search)
+let lastScreen = null;
 function render() {
   if (!S.view) return;
+  const screen = [S.view, S.tab, S.socTab, !!S.atmCard].join('|');
+  draw();
+  if (screen === lastScreen) root.querySelectorAll('.fade').forEach((x) => x.classList.remove('fade'));
+  lastScreen = screen;
+}
+
+function draw() {
   root.classList.remove('hidden');
   if (S.view === 'atmCards') return renderAtmCards();
   if (S.view === 'atm') return renderAtm();
