@@ -47,7 +47,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 	['blaze_wallet'] = {
 		label = 'Wallet', weight = 100, stack = false, close = false, consume = 0,
 		description = 'Holds cards, cash and ID. Use it to open it.',
-		client = { image = 'blaze_wallet.svg' },
+		client = { image = 'blaze_wallet.png' },
 	},
 	['blaze_paystub'] = {
 		label = 'Pay stub', weight = 2, stack = false, close = true,
@@ -56,7 +56,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 	},
 ```
 
-Copy `install/blaze_wallet.svg` into `ox_inventory/web/images/`.
+Copy `install/blaze_wallet.png` into `ox_inventory/web/images/`. The wallet image is from Samuel's Development's free item image library, https://fivem.samueldev.shop/images (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Keep this credit if you share it.
 
 The tables are created on start. Renewed-Banking's accounts, balances and transactions carry over.
 
