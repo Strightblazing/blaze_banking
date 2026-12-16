@@ -10,7 +10,7 @@ First version, forked from Renewed-Banking.
 - **Department cards:** issued by bosses, charge the society, weekly limit, allowed places, cancelled when the holder leaves.
   `ChargeDeptCard`, `PayWithCard` and `HasDeptCard` exports.
 - **Pay stubs** for paychecks, payroll and bonuses, printable as an item.
-- **Society screen** for bosses: per-rank access with daily withdraw limits, payroll from hours on duty, pay one person, bonuses, history.
+- **Society screen** for bosses: per-rank access with daily withdraw limits, a Transactions tab (last 200, filters and search), payroll from hours on duty, pay one person, bonuses, history.
 - **Savings** with weekly interest and a goal, **shared accounts** with member rights, **repeating transfers**, **bs_billing bills**.
 - **City books** (read only) for the mayor and governor jobs.
 - **Blaze Economy:** transfer fee, income tax on payroll and bonuses, card and ATM fees from its prices.

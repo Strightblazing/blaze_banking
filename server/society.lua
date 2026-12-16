@@ -117,7 +117,7 @@ function Society.data(src, job)
         end
     end
     local history = {}
-    for i = 1, math.min(#acc.transactions, 60) do
+    for i = 1, math.min(#acc.transactions, 200) do
         local t = acc.transactions[i]
         history[#history + 1] = { title = t.title, message = t.message, amount = t.amount, type = t.trans_type, issuer = t.issuer, receiver = t.receiver, time = t.time, category = t.category }
     end

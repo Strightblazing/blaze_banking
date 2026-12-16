@@ -90,8 +90,9 @@ input,select,textarea{font-family:inherit}
 .pick{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;text-align:left;background:var(--card);border:1px solid var(--line);width:100%}
 .pick.on{background:var(--emberBg);border-color:var(--ember)}
 .pick:hover{border-color:var(--line2)}
-.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);min-width:0}
 .field input,.field select,.field textarea,.inp{height:46px;padding:0 12px;border-radius:10px;background:var(--deep);border:1px solid var(--line2);color:var(--text);font-size:14px;outline:0}
+.field:not([style*="row"]) input,.field:not([style*="row"]) select,.field:not([style*="row"]) textarea{width:100%;min-width:0}
 .field textarea{height:80px;padding:10px 12px;resize:none}
 .field input:focus,.field select:focus,.inp:focus{border-color:var(--ember)}
 .toggle{width:48px;height:28px;border-radius:999px;border:0;padding:3px;display:flex;background:var(--line2);flex-shrink:0}

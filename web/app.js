@@ -53,8 +53,8 @@ function catOf(t) {
   if (/bonus/.test(s)) return 'bonus';
   if (/fee/.test(s)) return 'fee';
   if (/interest/.test(s)) return 'interest';
-  if (/atm|cash|deposit|withdr/.test(s)) return 'cash';
   if (/bill|invoice/.test(s)) return 'bill';
+  if (/\batm\b|cash|deposit|withdr/.test(s)) return 'cash';
   if (/transfer|sent|→|\//.test(s)) return 'transfer';
   return t.trans_type === 'deposit' ? 'income' : 'spending';
 }
@@ -182,7 +182,7 @@ function header() {
   const d = D(), p = d.player || {};
   let title = { overview: 'Overview', activity: 'Activity', stubs: 'Pay stubs', transfers: 'Transfers', bills: 'Bills', savings: 'Savings', cards: 'Cards', accounts: 'Accounts & members', city: 'City books' }[S.tab] || '';
   let sub = `${p.name || ''}${p.job ? ` · ${p.grade || ''}, ${p.job}` : ''}`;
-  if (S.view === 'society') { title = { funds: 'Society funds', payroll: 'Payroll', cards: 'Department cards' }[S.socTab]; sub = `${S.soc.label} · society account ${S.soc.job}`; }
+  if (S.view === 'society') { title = { funds: 'Society funds', transactions: 'Transactions', payroll: 'Payroll', cards: 'Department cards' }[S.socTab]; sub = `${S.soc.label} · society account ${S.soc.job}`; }
   if (S.view === 'cityOnly') { title = 'City books'; sub = 'Read only · government'; }
   const search = S.view === 'bank' ? `<label class="search">${ico('search', 16, 2)}<input id="q" placeholder="Search transactions, people, notes" value="${esc(S.q)}" aria-label="Search transactions"></label>` : '';
   return `<header class="top"><div class="grow"><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div>${search}<button class="iconbtn" data-a="close" aria-label="Close">${ico('close', 18, 2)}</button></header>`;
@@ -439,7 +439,7 @@ function renderCity() {
 /* ---- society (bosses) ---- */
 function socNav() {
   const s = S.soc;
-  const items = [['funds', 'Society funds', 'fund'], s.payrollOn && ['payroll', 'Payroll', 'pay'], s.cardsOn && ['cards', 'Department cards', 'card']].filter(Boolean)
+  const items = [['funds', 'Society funds', 'fund'], ['transactions', 'Transactions', 'list'], s.payrollOn && ['payroll', 'Payroll', 'pay'], s.cardsOn && ['cards', 'Department cards', 'card']].filter(Boolean)
     .map((x) => navBtn(x[0], x[1], x[2], S.socTab === x[0], 0, 'socTab')).join('');
   const back = S.fromSociety ? `<button class="nav" data-a="backToBank">${ico('back')}<span>Back to the bank</span></button>` : '';
   const foot = `<div class="cashbox"><div class="label">Balance</div><div class="num" style="font-size:24px;font-weight:600">${fmt(s.balance)}</div>${s.balance < s.lowWarn ? `<div class="small out">Below ${fmt(s.lowWarn)}</div>` : ''}</div>`;
@@ -450,19 +450,44 @@ function renderSociety() {
   const s = S.soc;
   if (S.socTab === 'payroll') return vPayroll(s);
   if (S.socTab === 'cards') return vDeptCards(s);
-  const cols = 'grid-template-columns:minmax(0,1fr) 80px 90px 150px 70px';
+  if (S.socTab === 'transactions') return vSocTx(s);
+  const cols = 'grid-template-columns:minmax(130px,1fr) 44px 60px 96px 60px;gap:10px';
   return `<div class="stack" style="gap:16px">
     <div class="row"><div class="stat"><div class="small faint">In this week</div><div class="v num in">+ ${fmt(s.weekIn)}</div></div><div class="stat"><div class="small faint">Out this week</div><div class="v num out">− ${fmt(s.weekOut)}</div></div>
       <div class="stat${s.balance < s.lowWarn ? ' warn' : ''}"><div class="small faint">Weeks left at this pace</div><div class="v num">${s.runwayWeeks != null ? s.runwayWeeks : 'Growing'}</div></div>
       <div style="display:flex;flex-direction:column;gap:8px;justify-content:center"><button class="btn pri" data-a="deposit" data-v="${esc(s.job)}">Deposit</button><button class="btn" data-a="withdraw" data-v="${esc(s.job)}">Withdraw</button></div></div>
     <div class="row" style="align-items:flex-start">
-      <section class="card" style="flex:1"><h2 style="margin-bottom:6px">Who can touch the money</h2><div class="small faint" style="margin-bottom:10px">Withdraw per day: 0 = no, -1 = no limit. Boss grades always have full access.</div>
-        <div class="thead" style="${cols};padding:0 0 8px;border:0"><span>Grade</span><span>View</span><span>Deposit</span><span>Withdraw / day</span><span></span></div>
+      <section class="card" style="flex:1.25;min-width:0"><h2 style="margin-bottom:6px">Who can touch the money</h2><div class="small faint" style="margin-bottom:10px">Withdraw per day: 0 = no, -1 = no limit. Boss grades always have full access.</div>
+        <div class="thead" style="${cols};padding:0 0 8px;border:0"><span>Rank</span><span>View</span><span>Deposit</span><span>Withdraw/day</span><span></span></div>
         ${s.grades.map((g) => `<div class="tr" style="${cols};padding:9px 0">${g.isboss ? `<span>${esc(g.name)} <span class="small faint">boss</span></span><span class="in">Yes</span><span class="in">Yes</span><span class="num">No limit</span><span></span>`
           : `<span>${esc(g.name)}</span><span><input type="checkbox" data-g="${g.level}" data-k="view"${g.view ? ' checked' : ''} aria-label="View" style="width:20px;height:20px"></span><span><input type="checkbox" data-g="${g.level}" data-k="deposit"${g.deposit ? ' checked' : ''} aria-label="Deposit" style="width:20px;height:20px"></span>
-            <span><input class="inp num" style="height:36px;width:130px" type="number" min="-1" data-g="${g.level}" data-k="withdrawDaily" value="${g.withdrawDaily}" aria-label="Withdraw per day"></span><button class="btn sm" data-a="saveGrade" data-v="${g.level}">Save</button>`}</div>`).join('')}</section>
+            <span><input class="inp num" style="height:36px;width:100%;min-width:0" type="number" min="-1" data-g="${g.level}" data-k="withdrawDaily" value="${g.withdrawDaily}" aria-label="Withdraw per day"></span><button class="btn sm" data-a="saveGrade" data-v="${g.level}">Save</button>`}</div>`).join('')}</section>
       <section class="card" style="flex:1"><h2 style="margin-bottom:6px">History · who did what</h2>${s.history.slice(0, 14).map((h) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--row);font-size:13px"><span class="faint" style="width:100px;flex-shrink:0">${when(h.time)}</span><span class="grow ell">${esc(h.title)}${h.message && h.message !== h.title ? ' · ' + esc(h.message) : ''}</span><span class="num ${h.type === 'deposit' ? 'in' : 'out'}" style="font-weight:600">${signed(h.amount, h.type === 'deposit')}</span></div>`).join('') || '<div class="faint s13">Nothing yet.</div>'}</section>
     </div></div>`;
+}
+
+/* society account: every transaction, with filters and search */
+function vSocTx(s) {
+  const all = (s.history || []).map((h) => ({ ...h, trans_type: h.type }));
+  const kinds = [['all', 'All'], ['in', 'Money in'], ['out', 'Money out'], ['payroll', 'Payroll'], ['bonus', 'Bonuses'], ['card', 'Dept cards'], ['cash', 'Cash'], ['transfer', 'Transfers']];
+  const q = (S.sq || '').trim().toLowerCase();
+  const f = S.sfilter || 'all';
+  let tx = all;
+  if (f === 'in') tx = tx.filter((t) => t.type === 'deposit');
+  else if (f === 'out') tx = tx.filter((t) => t.type !== 'deposit');
+  else if (f === 'payroll') tx = tx.filter((t) => ['payroll', 'paycheck'].includes(catOf(t)));
+  else if (f !== 'all') tx = tx.filter((t) => catOf(t) === f);
+  if (q) tx = tx.filter((t) => `${t.title} ${t.message} ${t.issuer} ${t.receiver}`.toLowerCase().includes(q));
+  const sum = (list, dep) => list.filter((t) => (t.type === 'deposit') === dep).reduce((a, t) => a + t.amount, 0);
+  const cols = 'grid-template-columns:120px minmax(0,1fr) 110px 150px 120px';
+  return `<div class="stack" style="gap:16px">
+    <div class="gap10" style="align-items:center;flex-wrap:wrap">${kinds.map(([k, l]) => `<button class="chip${f === k ? ' on' : ''}" data-a="sfilter" data-v="${k}">${l}</button>`).join('')}
+      <div class="grow"></div><label class="search" style="width:280px">${ico('search', 16, 2)}<input id="sq" placeholder="Search people, notes" value="${esc(S.sq || '')}" aria-label="Search society transactions"></label></div>
+    <div class="row"><div class="stat"><div class="small faint">In (shown)</div><div class="v num in">+ ${fmt(sum(tx, true))}</div></div><div class="stat"><div class="small faint">Out (shown)</div><div class="v num out">− ${fmt(sum(tx, false))}</div></div>
+      <div class="stat"><div class="small faint">Balance</div><div class="v num">${fmt(s.balance)}</div></div><div class="stat"><div class="small faint">Showing</div><div class="v num">${tx.length} of ${all.length}</div></div></div>
+    <section class="table"><div class="thead" style="${cols}"><span>When</span><span>Description</span><span>Category</span><span>By / to</span><span style="text-align:right">Amount</span></div>
+      ${tx.map((t) => { const dep = t.type === 'deposit'; const who = dep ? t.issuer : t.receiver; return `<div class="tr" style="${cols}"><span class="s13 muted">${when(t.time)}</span><span style="min-width:0"><span class="ell" style="display:block;font-weight:500">${esc(t.title)}</span><span class="small faint ell" style="display:block">${esc(t.message || '')}</span></span><span><span class="tag">${esc(CAT[catOf(t)] || 'Other')}</span></span><span class="s13 muted ell">${esc(who || '')}</span><span class="num ${dep ? 'in' : 'out'}" style="text-align:right;font-weight:600">${signed(t.amount, dep)}</span></div>`; }).join('') || '<div class="empty">No transactions match.</div>'}
+    </section><div class="s13 faint">The last ${all.length} transactions on the ${esc(s.label)} account.</div></div>`;
 }
 
 function payLine(s, m) {
@@ -504,12 +529,12 @@ function vPayroll(s) {
 }
 
 function vDeptCards(s) {
-  const cols = 'grid-template-columns:minmax(0,1fr) 130px 160px 100px 96px';
+  const cols = 'grid-template-columns:minmax(140px,1.3fr) minmax(90px,1fr) 130px 86px 84px;gap:10px';
   const online = s.staff.filter((m) => m.online);
   const allowed = S.form.allowed || (S.form.allowed = { fuel: true });
   const tagFor = (st) => ({ active: 'ok', frozen: '', lost: 'bad', cancelled: '' }[st] || '');
   return `<div class="row" style="align-items:flex-start;gap:16px">
-    <section class="table grow"><div class="thead" style="${cols};padding:12px 16px"><span>Holder · card</span><span>Purpose</span><span>Spent this week</span><span>Status</span><span></span></div>
+    <section class="table grow" style="min-width:0"><div class="thead" style="${cols};padding:12px 16px"><span>Holder · card</span><span>Purpose</span><span>Spent this week</span><span>Status</span><span></span></div>
       ${s.cards.map((c) => { const pct = c.limit ? Math.min(100, (c.spent / c.limit) * 100) : 0; return `<div class="tr" style="${cols};padding:12px 16px"><span><b>${esc(c.holder)}</b><br><span class="small faint num">${esc(c.id)} · by ${esc(c.issuedBy || '?')}</span></span><span class="s13 muted">${esc(c.purpose || Object.keys(c.allowed).map((k) => (s.categories || {})[k] || k).join(', '))}</span>
         <span><span class="num s13">${fmt(c.spent)} / ${fmt(c.limit)}</span><span class="bar" style="height:6px;margin-top:6px;display:block"><i style="width:${pct}%;${pct > 90 ? 'background:var(--emberSoft)' : ''}"></i></span></span>
         <span><span class="tag ${tagFor(c.status)}">${esc(c.status[0].toUpperCase() + c.status.slice(1))}</span></span>${c.status !== 'cancelled' ? `<button class="btn sm" data-a="manageCard" data-v="${esc(c.id)}">Manage</button>` : '<span></span>'}</div>`; }).join('') || '<div class="empty">No department cards yet.</div>'}</section>
@@ -622,6 +647,7 @@ const H = {
   society: async (el) => { const d = await post('society', { job: el.dataset.v }); if (!d) return toast('Only bosses can open this.', false); S.soc = d; S.view = 'society'; S.socTab = 'funds'; S.fromSociety = true; S.payroll = {}; render(); },
   backToBank: () => { S.view = 'bank'; render(); },
   socTab: (el) => { S.socTab = el.dataset.v; render(); },
+  sfilter: (el) => { S.sfilter = el.dataset.v; render(); },
   payMode: (el) => { S.payMode = el.dataset.v; render(); },
   payToggle: (el) => { const l = S.payroll[el.dataset.v]; l.on = !l.on; render(); },
   saveGrade: (el) => { const g = el.dataset.v; const q = (k) => root.querySelector(`[data-g="${g}"][data-k="${k}"]`); socAct('setAccess', { grade: +g, view: q('view').checked, deposit: q('deposit').checked, withdrawDaily: +q('withdrawDaily').value }); },
@@ -671,6 +697,7 @@ root.addEventListener('click', (e) => {
 root.addEventListener('input', (e) => {
   const el = e.target;
   if (el.id === 'q') { S.q = el.value; if (S.tab !== 'activity') { S.tab = 'activity'; render(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); } else { rerenderKeepFocus('q'); } return; }
+  if (el.id === 'sq') { S.sq = el.value; rerenderKeepFocus('sq'); return; }
   if (el.dataset.f) { S.form[el.dataset.f] = el.value; return; }
   if (el.dataset.pay) {
     S.payroll[el.dataset.pay].amount = Math.max(0, Math.floor(+el.value || 0));
@@ -709,7 +736,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.action === 'locale') { S.currency = (m.data && m.data.currency) || 'USD'; return; }
-  S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
+  S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.sq = ''; S.sfilter = 'all'; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
   if (m.action === 'open') { S.data = m.data; S.view = m.data && m.data.atm ? 'atm' : 'bank'; S.tab = 'overview'; }
   else if (m.action === 'openAtm') { S.atm = m.data; S.atmCard = null; S.pin = ''; S.atmMsg = ''; S.view = 'atmCards'; S.data = S.data || { bankName: 'Blaze Banking' }; }
   else if (m.action === 'openSociety') { S.soc = m.data; S.view = 'society'; S.socTab = (m.data && m.data.openTab) || 'funds'; S.data = S.data || { bankName: 'Blaze Banking' }; }
