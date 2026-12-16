@@ -1,0 +1,54 @@
+-- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE) | fork of Renewed-Banking by uShifty / Renewed Scripts (see NOTICE.md)
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+ox_lib 'locale'
+
+name 'blaze_banking'
+author 'Blaze Scriptworks (fork of Renewed-Banking by uShifty)'
+description 'Blaze Banking: Renewed-Banking with a new app, cards and department cards, pay stubs, payroll, savings, bills and a city view'
+version '1.0.0'
+license 'CC-BY-NC-SA-4.0'
+repository 'Strightblazing/blaze_banking'
+
+-- Drop-in replacement: other scripts that look for Renewed-Banking (or qb-management / esx_society) find this one.
+provide 'Renewed-Banking'
+provide 'qb-management'
+provide 'esx_society'
+
+shared_scripts {
+    '@ox_lib/init.lua',
+    'config.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'server/framework.lua',
+    'server/main.lua',     -- accounts, transactions, Renewed-Banking exports
+    'server/economy.lua',  -- Blaze Economy (optional)
+    'server/app.lua',      -- app data + deposit / withdraw / transfer / shared accounts
+    'server/cards.lua',    -- cards, ATM, department cards
+    'server/paystubs.lua',
+    'server/society.lua',  -- boss screen, payroll, bonuses, city view
+    'server/extras.lua',   -- savings, repeating transfers, bills
+}
+
+client_scripts {
+    'client/framework.lua',
+    'client/main.lua',
+}
+
+ui_page 'web/index.html'
+
+files {
+    'web/index.html',
+    'web/style.css',
+    'web/app.js',
+    'locales/*.json',
+}
+
+dependencies {
+    'ox_lib',
+    'oxmysql',
+    'ox_target',
+}

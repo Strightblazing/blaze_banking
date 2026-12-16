@@ -1,0 +1,116 @@
+# Blaze Banking
+
+A fork of [Renewed-Banking](https://github.com/Renewed-Scripts/Renewed-Banking) for Qbox with a new app, physical bank cards,
+department-issue cards, pay stubs, payroll from the boss menu, savings, bills, repeating transfers and a read-only city view.
+
+It replaces Renewed-Banking. It uses the same tables and answers the same exports, so the scripts that use Renewed-Banking
+keep working unchanged.
+
+**License:** CC BY-NC-SA 4.0, the same as Renewed-Banking. Free to use and change. You may not sell it, and changed
+versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
+
+## What it does
+
+| Part | What players get |
+|---|---|
+| **Bank app** | Overview with a 14-day in / out chart, Activity with filters and search, Transfers, Accounts and members. Opens at a bank branch. |
+| **Debit cards** | A card is an item (`blaze_bankcard`). ATMs need a card and its 4-digit PIN. Freeze, report lost, change the PIN and set a daily ATM limit in the app. 3 wrong PINs lock it. The first card for an account is free. |
+| **Department cards** | Bosses issue cards (`blaze_deptcard`) that charge the society account. Each one has a weekly limit and a list of places it works (fuel, pharmacy, ...). No cash, no transfers. A card stops working when its holder leaves the job. |
+| **Pay stubs** | Every paycheck, payroll run and bonus gets a stub with gross, income tax and net. A stub can be printed as an item (`blaze_paystub`). |
+| **Society screen** (bosses) | Balance, runway, who can view, deposit and withdraw per rank with daily limits, and a history of who did what. **Payroll:** hours on duty × the rank's hourly rate, every amount can be changed, offline staff are paid too. Pay one person and bonuses. |
+| **Savings** | Weekly interest (capped), a goal with a progress bar. |
+| **Shared accounts** | The owner sets deposit and withdraw rights per member. |
+| **Repeating transfers** | Daily or weekly; they run while the player is offline and pause after 3 failures. |
+| **Bills** | Open and paid bs_billing invoices, paid from the app. |
+| **City books** | Read only, for the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
+
+## Install
+
+1. Stop Renewed-Banking: move its folder out of the resources that start (for example into `[disabled]`). Blaze Banking
+   tells you in the console if both run.
+2. Put `blaze_banking` in your resources and `ensure blaze_banking` after `ox_lib`, `oxmysql`, `ox_target` and `ox_inventory`.
+3. Add the items to `ox_inventory/data/items.lua`:
+
+```lua
+	['blaze_bankcard'] = {
+		label = 'Debit card', weight = 10, stack = false, close = true,
+		description = 'A Blaze Banking debit card. Works at ATMs with its PIN.',
+		client = { image = 'card_bank.png' },
+	},
+	['blaze_deptcard'] = {
+		label = 'Department card', weight = 10, stack = false, close = true,
+		description = 'A department-issue card that charges the department account.',
+		client = { image = 'bankidcard.png' },
+	},
+	['blaze_paystub'] = {
+		label = 'Pay stub', weight = 2, stack = false, close = true,
+		description = 'A printed pay stub.',
+		client = { image = 'g_atm_receipt.png' },
+	},
+```
+
+The tables are created on start. Renewed-Banking's accounts, balances and transactions carry over.
+
+4. For the City books, add `mayor` and / or `governor` jobs in qbx_core (or change `Config.government.jobs`).
+
+## Paychecks
+
+qbx_core's `sendPaycheck` (in `qbx_core/config/server.lua`) decides who pays:
+
+- **With Blaze Economy:** keep `exports.blaze_economy:PayPaycheck(player, payment)`. It takes income tax and, when
+  Blaze Banking runs, writes the pay stub.
+- **Without it:** use `exports.blaze_banking:PayPaycheck(player, payment)`. It pays the bank and writes the stub.
+
+## Blaze Economy
+
+Optional. When [Blaze Economy](https://github.com/Strightblazing/blaze_economy) runs:
+
+- transfers to other people pay its `transfer` tax rate (up to `transferCap`) to the city account; your own accounts are free
+- payroll runs and bonuses take its `income` tax; automatic paychecks are taxed by Blaze Economy itself
+- the card fee and ATM fee follow its prices `bank_card` and `bank_atm_fee`
+- the payroll hourly rate uses its paycheck interval
+- the City books show its tax rates and tax log
+
+## Boss menu
+
+With [blaze_bossmenu](https://github.com/Strightblazing/blaze_bossmenu), bonuses get income tax and a pay stub, and
+Funds has **Payroll**, **Department cards** and **Account access by rank**. Bosses can also use `/society`.
+
+## For other scripts
+
+All of Renewed-Banking's exports work through `exports['Renewed-Banking']` and `exports.blaze_banking`:
+`handleTransaction`, `getAccountMoney`, `addAccountMoney`, `removeAccountMoney`, `GetJobAccount`, `CreateJobAccount`,
+`getAccountTransactions`, `addAccountMember`, `removeAccountMember`, `changeAccountName`. qb-management and esx_society
+society exports are answered too.
+
+New (server):
+
+```lua
+-- Charge a department card the player carries. category: a key of Config.cards.categories ('fuel', 'pharmacy', ...)
+local ok, cardIdOrReason = exports.blaze_banking:ChargeDeptCard(source, amount, 'fuel', 'Ron fuel · Route 68')
+
+-- Department card first (if one allows the category), else the player's bank. Returns ok, 'dept' | 'bank', cardId
+local ok, how, cardId = exports.blaze_banking:PayWithCard(source, amount, 'pharmacy', 'Pillbox Pharmacy')
+
+-- Would a carried department card pay this? Returns true, cardId or false
+local has = exports.blaze_banking:HasDeptCard(source, 'fuel', amount)
+
+-- Pay from a society with income tax and a pay stub (works for offline employees)
+exports.blaze_banking:PayBonus(bossSource, 'ambulance', citizenid, 500, 'Great work')
+exports.blaze_banking:PayEmployee('ambulance', citizenid, 1200, { note = 'Overtime' })
+
+-- Write a stub yourself
+exports.blaze_banking:AddPayStub({ citizenid = cid, gross = 1200, tax = 144, net = 1056, kind = 'paycheck', job = 'ambulance' })
+```
+
+Client: `exports.blaze_banking:OpenSociety(job, tab)` (tab: `funds`, `payroll`, `cards`), `OpenCity()`, `IsOpen()`.
+The event `Renewed-Banking:client:openBankUI` still opens the bank.
+
+## Config
+
+Everything is in `config.lua`: card fees and limits, department card categories, ATM fee, pay stub retention, payroll caps,
+savings rate and caps, repeating transfer limits, government jobs, and the bank branches.
+
+## Credits
+
+Built on Renewed-Banking by uShifty and Renewed Scripts. See [NOTICE.md](NOTICE.md).

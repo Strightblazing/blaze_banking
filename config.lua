@@ -1,0 +1,128 @@
+-- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE) | fork of Renewed-Banking by uShifty / Renewed Scripts (see NOTICE.md)
+lib.locale()
+Config = {
+    bankName = 'Blaze Banking',
+    currency = 'USD',          -- USD, EUR, GBP ...
+    progressbar = 'circle',    -- 'circle' or anything else for a bar
+    renewedMultiJob = false,   -- QBCore + Renewed qb-phone multijob only
+
+    ---------------------------------------------------------------------------
+    -- Cards: physical items that carry their own metadata (card ID, holder, account, ...).
+    -- The database is the source of truth: freezing, PIN locks and limits apply to the item at once.
+    -- Add the items to ox_inventory/data/items.lua (README > Items).
+    ---------------------------------------------------------------------------
+    cards = {
+        enabled = true,
+        personalItem = 'blaze_bankcard',
+        deptItem = 'blaze_deptcard',
+        requireCardAtAtm = true, -- ATMs need a card + PIN. false = ATMs open your own account like Renewed did
+        firstCardFree = true,    -- first personal card for an account is free
+        orderFee = 150,          -- every card after that (replacements too)
+        atmDailyLimit = 5000,    -- per personal card, per day (the holder can lower it)
+        maxWrongPin = 3,         -- wrong PINs before the card locks (the account owner unlocks it in the app)
+        expiresDays = 1095,      -- personal cards (3 years). 0 = never
+        -- department cards (issued by a boss, charge the society account)
+        deptDefaultLimit = 1000, -- per week
+        deptMaxLimit = 25000,
+        categories = {           -- what a department card can be allowed for. Scripts charge with one of these keys.
+            fuel = 'Fuel',
+            pharmacy = 'Pharmacy',
+            hardware = 'Hardware',
+            food = 'Food',
+            mechanic = 'Mechanic',
+            any = 'Anything legal',
+        },
+    },
+
+    atm = {
+        fee = 0, -- flat fee per ATM withdrawal (0 = free)
+        models = {
+            `prop_atm_01`,
+            `prop_atm_02`,
+            `prop_atm_03`,
+            `prop_fleeca_atm`,
+        },
+    },
+
+    ---------------------------------------------------------------------------
+    -- Pay stubs: every paycheck, payroll run and bonus gets a stub in the app.
+    -- Automatic paychecks: Blaze Economy's PayPaycheck sends the stub (with income tax).
+    -- Without Blaze Economy, point qbx_core's sendPaycheck at exports.blaze_banking:PayPaycheck (README).
+    ---------------------------------------------------------------------------
+    paystubs = {
+        enabled = true,
+        keepDays = 90,
+        printItem = 'blaze_paystub', -- "Print as item" (false hides the button)
+    },
+
+    ---------------------------------------------------------------------------
+    -- Society: bosses manage funds, payroll and department cards from the boss menu (blaze_bossmenu)
+    -- or /society. Boss = blaze_bossmenu manager when it runs, else a grade with isboss or bankAuth.
+    ---------------------------------------------------------------------------
+    society = {
+        lowBalanceWarn = 50000, -- the boss sees a warning below this
+        command = 'society',    -- false = no command (boss menu only)
+        -- what a grade can do with the society account until the boss changes it in Society funds
+        defaultAccess = { view = true, deposit = true, withdrawDaily = 0 }, -- 0 = can't withdraw; -1 = no limit
+    },
+
+    payroll = {
+        enabled = true,
+        paychecksPerHour = 6,  -- hourly rate = grade pay x this (qbx_core pays every 10 min = 6 per hour)
+        maxPerPerson = 25000,  -- one payroll line can't pay more than this
+        maxBonus = 5000,
+        tax = true,            -- take Blaze Economy income tax from payroll runs and bonuses (when it runs)
+    },
+
+    savings = {
+        enabled = true,
+        weeklyRate = 1.5,          -- % paid every week
+        maxBalance = 250000,       -- interest is only paid on this much
+        maxWeeklyInterest = 5000,
+        maxAccounts = 1,           -- savings accounts per player
+    },
+
+    recurring = {
+        enabled = true,
+        maxPerPlayer = 5,
+        minAmount = 1,
+    },
+
+    bills = { enabled = true }, -- bs_billing invoices in the app (auto-detected)
+
+    ---------------------------------------------------------------------------
+    -- Blaze Economy (auto-detected). Transfer fee = its 'transfer' tax rate, paid to the city account.
+    -- Card and ATM fees follow its anchor pay; payroll and bonuses pay income tax. See server/economy.lua.
+    ---------------------------------------------------------------------------
+    economy = {
+        enabled = true,
+        transferFee = true,  -- fee on transfers to other people (not between your own accounts)
+        transferCap = 5000,  -- most one transfer fee can be
+    },
+
+    ---------------------------------------------------------------------------
+    -- Government: these jobs get a read-only City view (city account, tax income,
+    -- every department's balance, payroll and department card spending).
+    -- minGrade = lowest grade that sees it.
+    ---------------------------------------------------------------------------
+    government = {
+        enabled = true,
+        jobs = { mayor = 0, governor = 0 },
+        cityAccount = 'city', -- Blaze Economy's city account
+        departments = { 'police', 'ambulance', 'firefighter' }, -- shown first; every other job account is listed after
+    },
+
+    ---------------------------------------------------------------------------
+    -- Branches. createAccounts = shared and savings accounts can be opened here.
+    ---------------------------------------------------------------------------
+    peds = {
+        { model = 'u_m_m_bankman', coords = vector4(241.44, 227.19, 106.29, 170.43), createAccounts = true, label = 'Pacific Standard' },
+        { model = 'ig_barry', coords = vector4(313.84, -280.58, 54.16, 338.31), label = 'Fleeca · Hawick' },
+        { model = 'ig_barry', coords = vector4(149.46, -1042.09, 29.37, 335.43), label = 'Fleeca · Legion Square' },
+        { model = 'ig_barry', coords = vector4(-351.23, -51.28, 49.04, 341.73), label = 'Fleeca · Burton' },
+        { model = 'ig_barry', coords = vector4(-1211.9, -331.9, 37.78, 20.07), label = 'Fleeca · Rockford Hills' },
+        { model = 'ig_barry', coords = vector4(-2961.14, 483.09, 15.7, 83.84), label = 'Fleeca · Great Ocean' },
+        { model = 'ig_barry', coords = vector4(1174.8, 2708.2, 38.09, 178.52), label = 'Fleeca · Route 68' },
+        { model = 'u_m_m_bankman', coords = vector4(-112.22, 6471.01, 31.63, 134.18), createAccounts = true, label = 'Blaine County Savings' },
+    },
+}
