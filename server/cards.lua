@@ -247,7 +247,7 @@ end
 --- Charge a department card the player carries. Returns ok, cardId|reason
 --- category: one of Config.cards.categories (fuel, pharmacy, hardware, food, mechanic); merchant: shown in history
 function Cards.chargeDept(src, amount, category, merchant)
-    amount = math.floor(tonumber(amount) or 0)
+    amount = math.floor((tonumber(amount) or 0) + 0.5)
     if amount <= 0 then return false, 'Bad amount.' end
     local lastWhy
     for id in pairs(carried(src)) do
@@ -269,6 +269,21 @@ function Cards.chargeDept(src, amount, category, merchant)
     return false, lastWhy or 'No department card.'
 end
 exports('ChargeDeptCard', Cards.chargeDept)
+
+--- The most a carried department card can pay for a category right now (weekly limit left, capped by the department's balance).
+--- Returns left, cardId, accountLabel, account (0 when no card works)
+exports('DeptCardLeft', function(src, category)
+    local best, bestId, label, acct = 0, nil, nil, nil
+    for id in pairs(carried(src)) do
+        local r = load(id)
+        if r and r.kind == 'dept' and deptUsable(src, r, 0, category) then
+            local left = math.max(0, GetAccountMoney(r.account) or 0)
+            if r.week_limit then left = math.min(left, math.max(0, r.week_limit - spentSince(r.id, weekStart()))) end
+            if left > best then best, bestId, label, acct = left, id, Bank.accountName(r.account), r.account end
+        end
+    end
+    return best, bestId, label, acct
+end)
 
 --- Pay for something: a department card that allows the category first, else the player's bank.
 --- Returns ok, 'dept'|'bank', cardId|nil

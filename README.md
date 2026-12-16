@@ -92,6 +92,9 @@ local ok, cardIdOrReason = exports.blaze_banking:ChargeDeptCard(source, amount, 
 -- Department card first (if one allows the category), else the player's bank. Returns ok, 'dept' | 'bank', cardId
 local ok, how, cardId = exports.blaze_banking:PayWithCard(source, amount, 'pharmacy', 'Pillbox Pharmacy')
 
+-- How much a carried department card can still pay for a category: left, cardId, accountLabel, account
+local left = exports.blaze_banking:DeptCardLeft(source, 'fuel')
+
 -- Would a carried department card pay this? Returns true, cardId or false
 local has = exports.blaze_banking:HasDeptCard(source, 'fuel', amount)
 
