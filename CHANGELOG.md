@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (2026-12-16)
+
+- **Wallet:** a `blaze_wallet` item (ox_inventory container) that holds only what's listed in `Config.wallet.items`
+  (bank and department cards, cash, ID and licenses, receipts by default). Cards inside it still work at ATMs, pumps and
+  the pharmacy, and new cards go into it when there's room. New wallets carry their owner's name. Every character gets one
+  free wallet the first time they load (`starter`). `GetWalletItems` export.
+
 ## 1.1.0 (2026-12-16)
 
 - **Bank creator** (`/bankcreator`, admins): place, move, edit and delete ATMs and bank branches in game with ox_lib menus.

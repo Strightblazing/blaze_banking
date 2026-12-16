@@ -93,6 +93,7 @@ end
 local function giveItem(src, r, accountLabel)
     if not inv() then return false end
     local item = r.kind == 'dept' and C.deptItem or C.personalItem
+    if Wallet then return (Wallet.give(src, item, 1, metadataFor(r, accountLabel))) end
     local ok = exports.ox_inventory:AddItem(src, item, 1, metadataFor(r, accountLabel))
     return ok and true or false
 end
@@ -105,6 +106,11 @@ local function carried(src)
         local slots = exports.ox_inventory:Search(src, 'slots', item) or {}
         for _, s in pairs(slots) do
             if s.metadata and s.metadata.cardId then out[s.metadata.cardId] = s.slot end
+        end
+    end
+    if Wallet then -- cards in a wallet work too
+        for _, it in ipairs(Wallet.contents(src)) do
+            if (it.name == C.personalItem or it.name == C.deptItem) and it.metadata.cardId then out[it.metadata.cardId] = it.slot end
         end
     end
     return out

@@ -22,6 +22,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | **Shared accounts** | The owner sets deposit and withdraw rights per member. |
 | **Repeating transfers** | Daily or weekly; they run while the player is offline and pause after 3 failures. |
 | **Bills** | Our own: `/bill` sends one to someone near you (as yourself or for your job), `/bills` lists yours to pay, and a new bill pops up with Pay / Later. The app shows open, paid and sent bills (cancel your own). bs_billing invoices show too when it runs. |
+| **Wallet** | A `blaze_wallet` item that holds only the items in `Config.wallet.items` (cards, cash, ID by default). Cards inside it still work. New characters get one. |
 | **Bank creator** | `/bankcreator` (admins): place, move and delete ATMs and bank branches in game with a live preview. Saved in the database. |
 | **City books** | Read only, for the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
 
@@ -43,12 +44,19 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 		description = 'A department-issue card that charges the department account.',
 		client = { image = 'bankidcard.png' },
 	},
+	['blaze_wallet'] = {
+		label = 'Wallet', weight = 100, stack = false, close = false, consume = 0,
+		description = 'Holds cards, cash and ID. Use it to open it.',
+		client = { image = 'blaze_wallet.svg' },
+	},
 	['blaze_paystub'] = {
 		label = 'Pay stub', weight = 2, stack = false, close = true,
 		description = 'A printed pay stub.',
 		client = { image = 'g_atm_receipt.png' },
 	},
 ```
+
+Copy `install/blaze_wallet.svg` into `ox_inventory/web/images/`.
 
 The tables are created on start. Renewed-Banking's accounts, balances and transactions carry over.
 
@@ -117,6 +125,13 @@ local open = exports.blaze_banking:GetOpenBills(citizenId)
 
 Client: `exports.blaze_banking:SendBill()`, `OpenBills()`, `exports.blaze_banking:OpenSociety(job, tab)` (tab: `funds`, `payroll`, `cards`), `OpenCity()`, `IsOpen()`.
 The event `Renewed-Banking:client:openBankUI` still opens the bank.
+
+## Wallet
+
+Using the wallet opens it. Only the items in `Config.wallet.items` go in; add any ox_inventory item name to that list.
+Bank and department cards inside it work like cards in your pockets, and new cards go into it when it has room
+(`cardsGoToWallet`). qbx_core only counts cash in your pockets, so cash kept in the wallet has to be taken out before
+you can spend it (remove `'money'` from the list if you don't want that).
 
 ## Bank creator
 

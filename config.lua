@@ -105,6 +105,27 @@ Config = {
     },
 
     ---------------------------------------------------------------------------
+    -- Wallet: an item that holds the things listed in items (add or remove any ox_inventory item names).
+    -- Cards inside it still work at ATMs, pumps and the pharmacy. Using it opens it.
+    -- Note: qbx_core only counts cash in your pockets, so cash kept in the wallet can't be spent until you take it out.
+    ---------------------------------------------------------------------------
+    wallet = {
+        enabled = true,
+        item = 'blaze_wallet',
+        slots = 8,
+        maxWeight = 1000,
+        starter = true,          -- every character gets one free wallet the first time they load
+        cardsGoToWallet = true,  -- new bank and department cards go into the wallet when it has room
+        items = {
+            'blaze_bankcard', 'blaze_deptcard', 'blaze_paystub',        -- Blaze Banking cards and stubs
+            'money',                                                     -- cash
+            'id_card', 'driver_license', 'weaponlicense', 'identification', -- ID and licenses
+            'mastercard', 'bankcard',                                    -- other bank cards on the server
+            'blaze_receipt',                                             -- receipts
+        },
+    },
+
+    ---------------------------------------------------------------------------
     -- In-game creator (/bankcreator, admins): place ATMs and bank branches. Saved in the database.
     ---------------------------------------------------------------------------
     creator = {
