@@ -94,7 +94,8 @@ Config = {
     bills = {
         enabled = true,
         own = true,              -- our own bills (false = only bs_billing)
-        bsBilling = true,        -- also show and pay bs_billing invoices when it runs
+        bsBilling = true,        -- also show and pay bs_billing invoices while it runs
+        importBsBilling = true,  -- with bs_billing stopped, move its unpaid invoices into these bills (once each)
         command = 'bill',        -- send a bill to someone near you
         payCommand = 'bills',    -- your open bills, pay from the bank
         distance = 5.0,          -- how close the person you bill must be
@@ -102,6 +103,28 @@ Config = {
         personal = true,         -- bill as yourself (money goes to your bank)
         requireDuty = true,      -- billing for your job needs you on duty
         jobs = nil,              -- nil = any job with a society account; or { mechanic = true, ambulance = true }
+        maxLines = 8,            -- lines on one bill
+        dueDays = 3,             -- default days to pay (0 = no due date); the sender can change it
+        maxDueDays = 14,
+        remindCooldown = 10,     -- minutes between reminders for the same bill
+        businessView = 'boss',   -- who sees and manages a business's bills: 'boss' or 'all' (anyone on the job)
+        -- Price lists in the /bill menu, per job (and 'personal' for bills as yourself). Prices can be changed on the bill.
+        presets = {
+            ambulance = {
+                { label = 'Check-up', price = 150 }, { label = 'Treatment', price = 350 }, { label = 'Ambulance transport', price = 500 },
+                { label = 'Surgery', price = 1500 }, { label = 'Medical report', price = 120 },
+            },
+            police = {
+                { label = 'Speeding', price = 250 }, { label = 'Reckless driving', price = 500 }, { label = 'Illegal parking', price = 100 },
+                { label = 'Impound fee', price = 750 }, { label = 'Disturbing the peace', price = 300 },
+            },
+            mechanic = {
+                { label = 'Repair', price = 600 }, { label = 'Bodywork', price = 400 }, { label = 'Tow', price = 250 },
+                { label = 'Tyre', price = 120 }, { label = 'Parts', price = 80 },
+            },
+            taxi = { { label = 'Fare', price = 50 }, { label = 'Waiting time', price = 20 } },
+            personal = {},
+        },
     },
 
     ---------------------------------------------------------------------------

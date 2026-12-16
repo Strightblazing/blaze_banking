@@ -329,22 +329,118 @@ function vTransfers() {
 }
 
 /* ---- bills ---- */
+/* ---- bills ---- */
+// Every bill row opens a detail sheet; rows are looked up by key here
+const billIdx = {};
+const initials = (t) => esc((t || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
+function dueTag(x) {
+  if (x.status === 'paid') return '<span class="tag ok">Paid</span>';
+  if (x.status === 'cancelled') return '<span class="tag">Cancelled</span>';
+  if (x.status === 'paying') return '<span class="tag blue">Paying…</span>';
+  if (!x.due) return '<span class="tag">Open</span>';
+  const left = x.due - Date.now() / 1000, days = Math.floor(Math.abs(left) / 86400);
+  if (left < 0) return `<span class="tag bad">${days < 1 ? 'Overdue' : days + (days === 1 ? ' day' : ' days') + ' late'}</span>`;
+  return `<span class="tag${days < 1 ? ' ember' : ''}">${days < 1 ? 'Due today' : 'Due ' + inDays(x.due)}</span>`;
+}
+function billRow(x, role, scope) {
+  const key = `${scope}:${x.src || 'blaze'}:${x.id}`;
+  billIdx[key] = { b: x, role, scope };
+  const who = role === 'payer' ? x.from : x.to || 'Someone';
+  const sub = [x.reason, `#${x.id}`, role !== 'payer' && x.issuer ? 'by ' + x.issuer : '', x.created ? when(x.created) : ''].filter(Boolean).map(esc).join(' · ');
+  const action = x.status === 'open' && role === 'payer'
+    ? `<button class="btn ${x.overdue ? 'pri' : ''}" style="min-width:88px" data-a="payBill" data-v="${x.id}" data-src="${esc(x.src || 'blaze')}" data-amt="${x.amount}" data-from="${esc(x.from)}">Pay</button>`
+    : x.status === 'open' && role === 'manage' && x.src !== 'bs' ? `<button class="btn sm" style="min-width:88px" data-a="remindBill" data-v="${x.id}" data-scope="${scope}">Remind</button>` : '<div style="width:88px"></div>';
+  return `<div class="trow" style="padding:12px;cursor:pointer" data-a="billOpen" data-k="${esc(key)}"><div class="ticon num" style="width:42px;height:42px;color:var(--emberSoft);font-weight:700">${initials(who)}</div>
+    <div class="grow" style="min-width:0"><div style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(who)}${x.items && x.items.length > 1 ? ` <span class="small faint">· ${x.items.length} lines</span>` : ''}</div><div class="small faint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>
+    ${dueTag(x)}<div class="num" style="width:100px;text-align:right;font-size:16px;font-weight:600">${fmt(x.amount)}</div>${action}</div>`;
+}
+function billSearch(list) {
+  const q = (S.bq || '').trim().toLowerCase();
+  return q ? list.filter((x) => `${x.id} ${x.from} ${x.to} ${x.issuer} ${x.reason} ${x.note} ${(x.items || []).map((l) => l.label).join(' ')}`.toLowerCase().includes(q)) : list;
+}
+function bizView(z, scope) {
+  const f = S.bizFilter || 'open';
+  let list = z.bills || [];
+  if (f === 'open') list = list.filter((x) => x.status === 'open');
+  else if (f === 'overdue') list = list.filter((x) => x.overdue);
+  else if (f === 'paid') list = list.filter((x) => x.status === 'paid');
+  list = billSearch(list);
+  const chips = [['open', 'Open'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['all', 'All']].map(([k, l]) => `<button class="chip soft${f === k ? ' on' : ''}" data-a="bizFilter" data-v="${k}">${l}</button>`).join('');
+  return `<div class="row"><div class="stat"><div class="small faint">Waiting to be paid</div><div class="v num">${fmt(z.openTotal)}</div><div class="small faint">${z.openCount} bill${z.openCount === 1 ? '' : 's'}</div></div>
+      <div class="stat${z.overdueCount ? ' warn' : ''}"><div class="small ${z.overdueCount ? '' : 'faint'}" style="${z.overdueCount ? 'color:var(--emberSoft)' : ''}">Overdue</div><div class="v num">${fmt(z.overdueTotal)}</div><div class="small faint">${z.overdueCount} past due</div></div>
+      <div class="stat"><div class="small faint">Paid this week</div><div class="v num in">${fmt(z.paidWeek)}</div><div class="small faint">${z.paidWeekCount} bill${z.paidWeekCount === 1 ? '' : 's'}</div></div></div>
+    <div class="row" style="align-items:flex-start">
+      <section class="card" style="flex:2.4;min-width:0;padding:12px"><div class="gap10" style="flex-wrap:wrap;margin:0 0 6px 4px">${chips}</div>${list.map((x) => billRow(x, 'manage', scope)).join('') || '<div class="empty">Nothing here.</div>'}</section>
+      <section class="card" style="flex:1;min-width:0"><h2 style="margin-bottom:4px">Who billed what</h2><div class="small faint" style="margin-bottom:10px">Last 30 days</div>
+        ${(z.staff || []).map((p) => `<div class="between" style="padding:10px 0;border-bottom:1px solid var(--row);gap:10px"><div style="min-width:0"><div style="font-weight:600;font-size:14px">${esc(p.name)}</div><div class="small faint">${p.count} bill${p.count === 1 ? '' : 's'} · ${fmt(p.paid)} paid</div></div><div class="num" style="font-weight:600">${fmt(p.total)}</div></div>`).join('') || '<div class="faint s13">No bills in the last 30 days.</div>'}</section></div>`;
+}
 function vBills() {
-  const b = D().bills || { open: [], paid: [] };
-  const open = b.open.reduce((s, x) => s + x.amount, 0);
-  const old = b.open.filter((x) => x.created && Date.now() / 1000 - x.created > 3 * 86400);
-  const paidMonth = b.paid.filter((x) => x.paid && new Date(x.paid * 1000).getMonth() === new Date().getMonth()).reduce((s, x) => s + x.amount, 0);
-  const row = (x, paid) => `<div class="trow" style="padding:14px 12px"><div class="ticon num" style="width:44px;height:44px;color:var(--emberSoft);font-weight:700">${esc((x.from || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</div>
-    <div class="grow"><div style="font-size:15px;font-weight:600">${esc(x.from)}</div><div class="small faint">${esc(x.reason || '')} · Invoice #${x.id}${x.created ? ' · ' + when(x.created) : ''}</div></div>
-    <span class="tag ${paid ? 'ok' : (x.created && Date.now() / 1000 - x.created > 3 * 86400 ? 'bad' : '')}">${paid ? 'Paid' : (x.created && Date.now() / 1000 - x.created > 3 * 86400 ? 'Waiting 3+ days' : 'Open')}</span>
-    <div class="num" style="width:110px;text-align:right;font-size:16px;font-weight:600">${fmt(x.amount)}</div>${paid ? '<div style="width:96px"></div>' : `<button class="btn ${old.includes(x) ? 'pri' : ''}" style="min-width:96px" data-a="payBill" data-v="${x.id}" data-src="${esc(x.src || 'blaze')}" data-amt="${x.amount}" data-from="${esc(x.from)}">Pay</button>`}</div>`;
-  return `<div class="stack" style="gap:16px"><div class="row"><div class="stat"><div class="small faint">Open bills</div><div class="v num">${fmt(open)}</div></div><div class="stat${old.length ? ' warn' : ''}"><div class="small ${old.length ? '' : 'faint'}" style="${old.length ? 'color:var(--emberSoft)' : ''}">Waiting 3+ days</div><div class="v num">${old.length}</div></div><div class="stat"><div class="small faint">Paid this month</div><div class="v num">${fmt(paidMonth)}</div></div></div>
-    <section class="card" style="padding:8px 12px">${b.open.map((x) => row(x, false)).join('') || '<div class="empty">No open bills.</div>'}</section>
-    ${b.paid.length ? `<h2 style="margin:6px 0 0;font-size:16px">Paid</h2><section class="card" style="padding:8px 12px">${b.paid.slice(0, 8).map((x) => row(x, true)).join('')}</section>` : ''}
-    ${(b.sent || []).length ? `<h2 style="margin:6px 0 0;font-size:16px">Bills you sent</h2><section class="card" style="padding:8px 12px">${b.sent.map((x) => `<div class="trow" style="padding:12px"><div class="grow"><div style="font-size:15px;font-weight:600">${esc(x.to || 'Someone')}</div><div class="small faint">${esc(x.reason || '')} · Bill #${x.id} · to ${esc(x.from)}${x.created ? ' · ' + when(x.created) : ''}</div></div>
-      <span class="tag ${x.status === 'paid' ? 'ok' : x.status === 'open' ? '' : 'bad'}">${esc(x.status[0].toUpperCase() + x.status.slice(1))}</span><div class="num" style="width:110px;text-align:right;font-size:16px;font-weight:600">${fmt(x.amount)}</div>
-      ${x.status === 'open' ? `<button class="btn sm warn" style="min-width:96px" data-a="cancelBill" data-v="${x.id}">Cancel</button>` : '<div style="width:96px"></div>'}</div>`).join('')}</section>` : ''}
-    <div class="s13 faint">Paying here pays the business's account and shows on your statement.${b.canSend ? ' Send a bill to someone near you with <b>/bill</b>.' : ''}</div></div>`;
+  const b = D().bills || { open: [], paid: [], sent: [], business: [] };
+  const biz = b.business || [];
+  const tabs = [['pay', `To pay${b.open.length ? ' · ' + b.open.length : ''}`], ['paid', 'Paid'], ['sent', 'Sent']].concat(biz.map((z) => ['biz:' + z.job, z.label]));
+  if (!tabs.some((t) => t[0] === S.billTab)) S.billTab = 'pay';
+  const t = S.billTab;
+  const head = `<div class="gap10" style="align-items:center;flex-wrap:wrap">${tabs.map(([k, l]) => `<button class="chip${t === k ? ' on' : ''}" data-a="billTab" data-v="${esc(k)}">${k.startsWith('biz:') ? ico('fund', 14, 2) + ' ' : ''}${esc(l)}</button>`).join('')}
+    <div class="grow"></div><label class="search" style="width:260px">${ico('search', 16, 2)}<input id="bq" placeholder="Search bills" value="${esc(S.bq || '')}" aria-label="Search bills"></label></div>`;
+  let body = '';
+  if (t === 'pay') {
+    const open = b.open.reduce((a, x) => a + x.amount, 0);
+    const late = b.open.filter((x) => x.overdue);
+    const paidMonth = b.paid.filter((x) => x.paid && new Date(x.paid * 1000).getMonth() === new Date().getMonth()).reduce((a, x) => a + x.amount, 0);
+    const own = b.open.filter((x) => x.src !== 'bs');
+    body = `<div class="row"><div class="stat"><div class="small faint">To pay</div><div class="v num">${fmt(open)}</div><div class="small faint">${b.open.length} bill${b.open.length === 1 ? '' : 's'}</div></div>
+        <div class="stat${late.length ? ' warn' : ''}"><div class="small ${late.length ? '' : 'faint'}" style="${late.length ? 'color:var(--emberSoft)' : ''}">Overdue</div><div class="v num">${late.length}</div><div class="small faint">${fmt(late.reduce((a, x) => a + x.amount, 0))}</div></div>
+        <div class="stat"><div class="small faint">Paid this month</div><div class="v num">${fmt(paidMonth)}</div></div>
+        ${own.length > 1 ? `<div style="display:flex;align-items:center"><button class="btn pri" data-a="payAllBills" data-amt="${own.reduce((a, x) => a + x.amount, 0)}" data-n="${own.length}">Pay all · ${fmt(own.reduce((a, x) => a + x.amount, 0))}</button></div>` : ''}</div>
+      <section class="card" style="padding:8px 12px">${billSearch(b.open).map((x) => billRow(x, 'payer', 'me')).join('') || '<div class="empty">No open bills. You are all paid up.</div>'}</section>`;
+  } else if (t === 'paid') {
+    body = `<section class="card" style="padding:8px 12px">${billSearch(b.paid).map((x) => billRow(x, 'payer', 'me')).join('') || '<div class="empty">No paid bills yet.</div>'}</section>`;
+  } else if (t === 'sent') {
+    const sent = b.sent || [];
+    const waiting = sent.filter((x) => x.status === 'open');
+    body = `<div class="row"><div class="stat"><div class="small faint">Waiting on</div><div class="v num">${fmt(waiting.reduce((a, x) => a + x.amount, 0))}</div><div class="small faint">${waiting.length} open</div></div>
+        <div class="stat"><div class="small faint">Collected</div><div class="v num in">${fmt(sent.filter((x) => x.status === 'paid').reduce((a, x) => a + x.amount, 0))}</div><div class="small faint">of your last ${sent.length}</div></div></div>
+      <section class="card" style="padding:8px 12px">${billSearch(sent).map((x) => billRow(x, 'manage', 'me')).join('') || '<div class="empty">You haven\'t sent any bills.</div>'}</section>`;
+  } else {
+    const z = biz.find((x) => 'biz:' + x.job === t);
+    body = z ? bizView(z, 'me') : '';
+  }
+  return `<div class="stack" style="gap:16px">${head}${body}
+    <div class="s13 faint">Click a bill to see its lines and dates. Paying here pays the business's account and shows on your statement.${b.canSend ? ` Send a bill to someone near you with <b>/${esc(b.command || 'bill')}</b>.` : ''}</div></div>`;
+}
+
+function billDetail(key) {
+  const it = billIdx[key];
+  if (!it) return;
+  const x = it.b, role = it.role;
+  const lines = (x.items && x.items.length ? x.items : [{ label: x.reason || 'Bill', qty: 1, price: x.amount }])
+    .map((l) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--row);gap:12px;font-size:14px"><span>${esc(l.label)}${l.qty > 1 ? ` <span class="faint">×${l.qty} · ${fmt(l.price)} each</span>` : ''}</span><span class="num">${fmt(l.qty * l.price)}</span></div>`).join('');
+  const facts = [
+    ['From', x.from], ['To', x.to], ['Sent by', x.issuer], ['Sent', x.created && when(x.created)],
+    ['Due', x.due && (new Date(x.due * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (x.overdue ? ' · overdue' : ''))],
+    ['Paid', x.status === 'paid' && x.paid && when(x.paid)], ['Cancelled by', x.status === 'cancelled' && x.closedBy], ['Last reminder', x.reminded && when(x.reminded)],
+  ].filter((f) => f[1]).map(([k, v]) => `<div class="between s13" style="padding:4px 0"><span class="faint">${k}</span><span>${esc(v)}</span></div>`).join('');
+  const btns = [];
+  if (x.status === 'open' && role === 'payer') btns.push(`<button class="btn pri" data-a="payBill" data-v="${x.id}" data-src="${esc(x.src || 'blaze')}" data-amt="${x.amount}" data-from="${esc(x.from)}">Pay ${fmt(x.amount)}</button>`);
+  if (x.status === 'open' && role === 'manage' && x.src !== 'bs') {
+    btns.push(`<button class="btn warn" data-a="cancelBill" data-v="${x.id}" data-scope="${it.scope}">Cancel bill</button>`);
+    btns.push(`<button class="btn pri" data-a="remindBill" data-v="${x.id}" data-scope="${it.scope}">Send a reminder</button>`);
+  }
+  modalEl.innerHTML = `<div class="modalbg" data-m="bg"><div class="modal fade" style="width:480px"><div class="between"><h2>Bill #${x.id}</h2>${dueTag(x)}</div>
+    <div class="num" style="font-size:30px;font-weight:700">${fmt(x.amount)}</div>
+    <div>${lines}<div class="between" style="padding:10px 0 0;font-weight:700"><span>Total</span><span class="num">${fmt(x.amount)}</span></div></div>
+    ${x.note ? `<div class="card s13" style="padding:12px;background:var(--card2)">${esc(x.note)}</div>` : ''}
+    <div>${facts}</div>${x.imported ? '<div class="small faint">Moved over from bs_billing.</div>' : ''}
+    <div class="gap10" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-m="cancel">Close</button>${btns.join('')}</div></div></div>`;
+  const box = modalEl.querySelector('.modal');
+  modalEl.querySelector('[data-m=bg]').onclick = (e) => { if (e.target.dataset.m === 'bg') modalEl.innerHTML = ''; };
+  box.onclick = (e) => {
+    if (e.target.closest('[data-m=cancel]')) { modalEl.innerHTML = ''; return; }
+    const el = e.target.closest('[data-a]');
+    if (!el) return;
+    modalEl.innerHTML = '';
+    H[el.dataset.a](el);
+  };
 }
 
 /* ---- savings ---- */
@@ -452,7 +548,7 @@ function renderCity() {
 /* ---- society (bosses) ---- */
 function socNav() {
   const s = S.soc;
-  const items = [['funds', 'Society funds', 'fund'], ['transactions', 'Transactions', 'list'], s.payrollOn && ['payroll', 'Payroll', 'pay'], s.cardsOn && ['cards', 'Department cards', 'card']].filter(Boolean)
+  const items = [['funds', 'Society funds', 'fund'], ['transactions', 'Transactions', 'list'], s.payrollOn && ['payroll', 'Payroll', 'pay'], s.cardsOn && ['cards', 'Department cards', 'card'], s.billsOn && ['bills', 'Bills', 'bill']].filter(Boolean)
     .map((x) => navBtn(x[0], x[1], x[2], S.socTab === x[0], 0, 'socTab')).join('');
   const back = S.fromSociety ? `<button class="nav" data-a="backToBank">${ico('back')}<span>Back to the bank</span></button>` : '';
   const foot = `<div class="cashbox"><div class="label">Balance</div><div class="num" style="font-size:24px;font-weight:600">${fmt(s.balance)}</div>${s.balance < s.lowWarn ? `<div class="small out">Below ${fmt(s.lowWarn)}</div>` : ''}</div>`;
@@ -464,6 +560,7 @@ function renderSociety() {
   if (S.socTab === 'payroll') return vPayroll(s);
   if (S.socTab === 'cards') return vDeptCards(s);
   if (S.socTab === 'transactions') return vSocTx(s);
+  if (S.socTab === 'bills') return `<div class="stack" style="gap:16px">${s.bills ? bizView(s.bills, 'soc') : ''}<div class="s13 faint">Click a bill to see its lines. Bills your staff send for ${esc(s.label)} pay into this account.</div></div>`;
   const cols = 'grid-template-columns:minmax(130px,1fr) 44px 60px 96px 60px;gap:10px';
   return `<div class="stack" style="gap:16px">
     <div class="row"><div class="stat"><div class="small faint">In this week</div><div class="v num in">+ ${fmt(s.weekIn)}</div></div><div class="stat"><div class="small faint">Out this week</div><div class="v num out">− ${fmt(s.weekOut)}</div></div>
@@ -642,7 +739,13 @@ const H = {
   delRec: (el) => modal({ title: 'Cancel this repeating transfer?', confirm: 'Cancel it', danger: true, onSubmit: () => act('deleteRecurring', { id: +el.dataset.v }) }),
   editRec: (el) => { const r = (D().recurring || []).find((x) => x.id === +el.dataset.v); modal({ title: 'Edit repeating transfer', fields: [{ name: 'amount', label: 'Amount', type: 'number', value: r.amount }, { name: 'every', label: 'How often', type: 'select', value: r.every, options: [{ value: 'day', label: 'Every day' }, { value: 'week', label: 'Every week' }] }], confirm: 'Save', onSubmit: (v) => act('editRecurring', { id: r.id, amount: v.amount, every: v.every }) }); },
   payBill: (el) => modal({ title: `Pay ${fmt(+el.dataset.amt)}?`, text: `Bill #${el.dataset.v} from ${el.dataset.from}, from your bank account.`, confirm: 'Pay', onSubmit: () => act('payBill', { id: +el.dataset.v, src: el.dataset.src }) }),
-  cancelBill: (el) => modal({ title: `Cancel bill #${el.dataset.v}?`, text: 'They will no longer be able to pay it.', confirm: 'Cancel bill', danger: true, onSubmit: () => act('cancelBill', { id: +el.dataset.v }) }),
+  cancelBill: (el) => modal({ title: `Cancel bill #${el.dataset.v}?`, text: 'They will no longer be able to pay it.', confirm: 'Cancel bill', danger: true,
+    onSubmit: () => (el.dataset.scope === 'soc' ? socAct('cancelBill', { id: +el.dataset.v }) : act('cancelBill', { id: +el.dataset.v })) }),
+  remindBill: (el) => (el.dataset.scope === 'soc' ? socAct('remindBill', { id: +el.dataset.v }) : act('remindBill', { id: +el.dataset.v })),
+  payAllBills: (el) => modal({ title: `Pay all ${el.dataset.n} bills?`, text: `${fmt(+el.dataset.amt)} from your bank account, oldest first. It stops if your bank runs out.`, confirm: 'Pay all', onSubmit: () => act('payAllBills', {}) }),
+  billTab: (el) => { S.billTab = el.dataset.v; S.bizFilter = 'open'; render(); },
+  bizFilter: (el) => { S.bizFilter = el.dataset.v; render(); },
+  billOpen: (el) => billDetail(el.dataset.k),
   printStub: (el) => act('printStub', { id: +el.dataset.v }),
   orderCard: () => {
     const opts = accounts().filter((a) => a.kind === 'personal' || ((a.kind === 'shared' || a.kind === 'savings') && (a.role === 'owner' || a.role === 'member'))).map((a) => ({ value: a.id, label: acctLabel(a) }));
@@ -712,6 +815,7 @@ root.addEventListener('input', (e) => {
   const el = e.target;
   if (el.id === 'q') { S.q = el.value; if (S.tab !== 'activity') { S.tab = 'activity'; render(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); } else { rerenderKeepFocus('q'); } return; }
   if (el.id === 'sq') { S.sq = el.value; rerenderKeepFocus('sq'); return; }
+  if (el.id === 'bq') { S.bq = el.value; rerenderKeepFocus('bq'); return; }
   if (el.dataset.f) { S.form[el.dataset.f] = el.value; return; }
   if (el.dataset.pay) {
     S.payroll[el.dataset.pay].amount = Math.max(0, Math.floor(+el.value || 0));
@@ -807,7 +911,12 @@ const Mock = {
         { id: 'BLZ-C-4821', last4: '4821', kind: 'personal', account: 'ABC12345', accountName: 'Personal checking', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', hasPin: true, wrongPins: 0, maxWrong: 3, created: now - 90 * d, expires: now + 900 * d, spent: 300, limit: 5000, carried: true, activity: [{ amount: 300, what: 'ATM withdrawal', time: now - 3 * d }] },
         { id: 'AMBU-D-0917', last4: '0917', kind: 'dept', account: 'ambulance', accountName: 'Los Santos EMS', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', issuedBy: 'Dr. A. Reyes', purpose: 'Fuel + supplies', allowed: { fuel: true, pharmacy: true }, spent: 1340, limit: 2500, created: now - 30 * d, carried: true, activity: [{ amount: 92, what: 'Ron fuel · Route 68', time: now - 2 * d }] },
         { id: 'BLZ-C-3307', last4: '3307', kind: 'personal', account: 'BLZ-50112', accountName: 'Apartment 4B', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'lost', hasPin: true, wrongPins: 3, maxWrong: 3, created: now - 200 * d, expires: now + 400 * d, spent: 0, limit: 5000, activity: [] }],
-      bills: { canSend: true, sent: [{ id: 1210, src: 'blaze', to: 'Jordan Lee', from: 'Los Santos EMS', reason: 'Treatment at Pillbox', amount: 350, status: 'open', created: now - 3600 }, { id: 1204, src: 'blaze', to: 'Sam Okafor', from: 'Los Santos EMS', reason: 'Medical report', amount: 120, status: 'paid', created: now - 2 * d }], open: [{ id: 1201, from: 'LSPD', reason: 'Speeding, 92 in a 55', amount: 420, created: now - 4 * d }, { id: 1199, from: "Benny's Motorworks", reason: 'Engine + body repair', amount: 1180, created: now - d }], paid: [{ id: 1182, from: 'Pillbox Pharmacy', reason: 'Prescription', amount: 85, created: now - 2 * d, paid: now - d }] },
+      bills: (() => { const sentBills = [{ id: 1210, src: 'blaze', to: 'Jordan Lee', from: 'Los Santos EMS', issuer: 'Alex Rivera', reason: 'Treatment + 1 more', amount: 470, status: 'open', created: now - 3600, due: now + 2 * d, items: [{ label: 'Treatment', qty: 1, price: 350 }, { label: 'Bandages', qty: 3, price: 40 }], note: 'Pay at Pillbox or in the app.' }, { id: 1204, src: 'blaze', to: 'Sam Okafor', from: 'Los Santos EMS', issuer: 'Alex Rivera', reason: 'Medical report', amount: 120, status: 'paid', created: now - 2 * d, paid: now - d, items: [{ label: 'Medical report', qty: 1, price: 120 }] }, { id: 1188, src: 'blaze', to: 'Riley Park', from: 'Los Santos EMS', issuer: 'Alex Rivera', reason: 'Ambulance transport', amount: 500, status: 'open', created: now - 6 * d, due: now - 3 * d, overdue: true, reminded: now - d, items: [{ label: 'Ambulance transport', qty: 1, price: 500 }] }];
+        return { canSend: true, command: 'bill', sent: sentBills,
+          open: [{ id: 1201, src: 'blaze', from: 'LSPD', issuer: 'Ofc. Daniels', reason: 'Speeding + 1 more', amount: 750, created: now - 4 * d, due: now - d, overdue: true, status: 'open', items: [{ label: 'Speeding', qty: 1, price: 250 }, { label: 'Reckless driving', qty: 1, price: 500 }], note: '92 in a 55 on Route 68.' }, { id: 1199, src: 'blaze', from: "Benny's Motorworks", issuer: 'Benny', reason: 'Repair + 2 more', amount: 1180, created: now - d, due: now + 2 * d, status: 'open', items: [{ label: 'Repair', qty: 1, price: 600 }, { label: 'Bodywork', qty: 1, price: 400 }, { label: 'Parts', qty: 2, price: 90 }] }],
+          paid: [{ id: 1182, src: 'blaze', from: 'Pillbox Pharmacy', reason: 'Prescription', amount: 85, created: now - 2 * d, paid: now - d, status: 'paid' }],
+          business: [{ job: 'ambulance', label: 'Los Santos EMS', openTotal: 970, openCount: 2, overdueCount: 1, overdueTotal: 500, paidWeek: 2340, paidWeekCount: 9,
+            staff: [{ name: 'Alex Rivera', count: 6, total: 2150, paid: 1650 }, { name: 'Mara Quinn', count: 4, total: 1160, paid: 690 }], bills: sentBills.concat([{ id: 1179, src: 'blaze', to: 'Casey Wu', from: 'Los Santos EMS', issuer: 'Mara Quinn', reason: 'Check-up', amount: 150, status: 'paid', created: now - 3 * d, paid: now - 2 * d }]) }] }; })(),
       recurring: [{ id: 1, to: 'BLZ-50112', toLabel: 'Apartment 4B', amount: 600, every: 'week', note: 'Rent', nextRun: now + 4 * d, paused: false }, { id: 2, to: 'QRS55555', toLabel: 'Jay Park', amount: 150, every: 'day', nextRun: now + d, paused: true }],
     };
   },
@@ -818,7 +927,7 @@ const Mock = {
       grades: [{ level: 0, name: 'Trainee', view: true, deposit: false, withdrawDaily: 0 }, { level: 1, name: 'EMT', view: true, deposit: true, withdrawDaily: 0 }, { level: 2, name: 'Paramedic', view: true, deposit: true, withdrawDaily: 0 }, { level: 3, name: 'Captain', view: true, deposit: true, withdrawDaily: 5000 }, { level: 4, name: 'Chief', isboss: true }],
       staff: [{ cid: 'ABC12345', name: 'Alex Rivera', gradeLabel: 'Chief', hours: 18, rate: 120, online: true, onduty: true, isMe: true }, { cid: 'QRS55555', name: 'Mara Quinn', gradeLabel: 'Paramedic', hours: 21, rate: 64, online: false }, { cid: 'JKL22222', name: 'Jordan Lee', gradeLabel: 'EMT', hours: 9.5, rate: 54, online: true, onduty: true }, { cid: 'SAM33333', name: 'Sam Okafor', gradeLabel: 'Trainee', hours: 3, rate: 30, online: true }],
       cards: [{ id: 'AMBU-D-0917', holder: 'Alex Rivera', purpose: 'Fuel + supplies', limit: 2500, spent: 1340, status: 'active', allowed: { fuel: true, pharmacy: true }, issuedBy: 'Dr. A. Reyes' }, { id: 'AMBU-D-0922', holder: 'Mara Quinn', purpose: 'Fuel', limit: 500, spent: 480, status: 'active', allowed: { fuel: true }, issuedBy: 'Alex Rivera' }, { id: 'AMBU-D-0901', holder: 'Casey Ward', limit: 500, spent: 0, status: 'cancelled', allowed: { fuel: true } }],
-      history: [{ title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
+      billsOn: true, bills: Mock.data().bills.business[0], history: [{ title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
   },
   atm() { return { requireCard: true, cards: [{ id: 'BLZ-C-4821', kind: 'personal', name: 'Blaze Banking Debit ·· 4821', holder: 'Alex Rivera', account: 'Personal checking' }, { id: 'AMBU-D-0917', kind: 'dept', name: 'Los Santos EMS ·· 0917', holder: 'Alex Rivera', account: 'Los Santos EMS', blocked: "Department cards can't take cash." }] }; },
 };

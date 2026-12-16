@@ -1,52 +1,305 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
--- Bills with ox_lib menus: /bill sends one to someone near you, /bills lists yours to pay. Also in the app's Bills tab.
+-- Bills with ox_lib menus.
+--   /bill   the billing menu: send a bill (price lists, several lines, note, due date), bills to pay, bills you sent,
+--           and your business's bills if you're its boss (totals, overdue, who billed what, remind / cancel)
+--   /bills  straight to your bills to pay
+-- The app's Bills tab shows the same bills.
 local BL = Config.bills or {}
 if BL.enabled == false or BL.own == false then return end
 
 local function money(n) return '$' .. lib.math.groupdigits(math.floor(n or 0)) end
 local function notify(msg, kind) lib.notify({ title = 'Bills', description = msg, type = kind or 'inform' }) end
+local function cap(s) return s and (s:sub(1, 1):upper() .. s:sub(2)) or '' end
+
+local mainMenu -- forward
+
+--- "due in 2 days", "due today", "3 days late"
+local function dueLine(b)
+    if not b.dueIn then return nil end
+    local days = math.floor(math.abs(b.dueIn) / 86400)
+    if b.dueIn < 0 then return days < 1 and 'Overdue' or ('%d day%s late'):format(days, days == 1 and '' or 's') end
+    if days < 1 then return 'Due today' end
+    return ('Due in %d day%s (%s)'):format(days, days == 1 and '' or 's', b.dueText or '')
+end
+
+local function linesText(b)
+    local out = {}
+    for _, l in ipairs(b.items or {}) do
+        out[#out + 1] = ('- %s%s · %s'):format(l.label, l.qty > 1 and (' ×' .. l.qty) or '', money(l.qty * l.price))
+    end
+    if #out == 0 and b.reason then out[1] = '- ' .. b.reason end
+    return table.concat(out, '  \n')
+end
+
+---------------------------------------------------------------------------
+-- Pay
+---------------------------------------------------------------------------
+local function pay(b)
+    local due = dueLine(b)
+    local yes = lib.alertDialog({
+        header = ('Pay %s to %s?'):format(money(b.amount), b.from or 'them'),
+        content = ('**Bill #%d**%s  \n%s%s  \n\nPaid from your bank account.'):format(b.id, due and (' · ' .. due) or '', linesText(b),
+            b.note and ('  \n\n*%s*'):format(b.note) or ''),
+        centered = true, cancel = true, labels = { confirm = 'Pay ' .. money(b.amount), cancel = 'Later' },
+    })
+    if yes ~= 'confirm' then return false end
+    local ok, msg = lib.callback.await('blaze_banking:server:billAction', false, 'pay', b.id)
+    notify(msg or (ok and 'Paid.' or 'Could not pay.'), ok and 'success' or 'error')
+    return ok
+end
+
+---------------------------------------------------------------------------
+-- One bill: details and what you can do with it
+---------------------------------------------------------------------------
+--- role: 'payer' (your bill to pay) or 'manage' (you sent it, or you're the boss of the business it pays)
+local function detail(b, role, back)
+    local options = {
+        { title = ('%s · %s'):format(money(b.amount), cap(b.status)), description = role == 'payer' and ('From ' .. (b.from or '?')) or ('To %s · for %s'):format(b.to or '?', b.from or '?'),
+            icon = b.overdue and 'triangle-exclamation' or 'file-invoice-dollar', iconColor = b.overdue and '#E5484D' or nil, readOnly = true },
+    }
+    for _, l in ipairs(b.items or {}) do
+        options[#options + 1] = { title = ('%s%s'):format(l.label, l.qty > 1 and (' ×' .. l.qty) or ''), description = l.qty > 1 and ('%s each'):format(money(l.price)) or nil,
+            icon = 'receipt', readOnly = true, metadata = { { label = 'Line', value = money(l.qty * l.price) } } }
+    end
+    if not b.items and b.reason then options[#options + 1] = { title = b.reason, icon = 'receipt', readOnly = true } end
+    if b.note then options[#options + 1] = { title = 'Note', description = b.note, icon = 'note-sticky', readOnly = true } end
+    local when = ('Sent %s%s'):format(b.createdText or '', b.issuer and (' by ' .. b.issuer) or '')
+    if b.status == 'paid' and b.paidText then when = when .. ' · paid ' .. b.paidText end
+    if b.status == 'cancelled' and b.closedBy then when = when .. ' · cancelled by ' .. b.closedBy end
+    options[#options + 1] = { title = when, description = b.status == 'open' and dueLine(b) or nil, icon = 'clock', readOnly = true }
+
+    if b.status == 'open' and role == 'payer' then
+        options[#options + 1] = { title = 'Pay ' .. money(b.amount), description = 'From your bank account', icon = 'credit-card', iconColor = '#30A46C',
+            onSelect = function() if pay(b) then mainMenu() else lib.showContext('bb_bill_detail') end end }
+    elseif b.status == 'open' and role == 'manage' then
+        options[#options + 1] = { title = 'Send a reminder', description = 'They get a notice with the bill', icon = 'bell',
+            onSelect = function()
+                local ok, msg = lib.callback.await('blaze_banking:server:billAction', false, 'remind', b.id)
+                notify(msg, ok and 'success' or 'error')
+                lib.showContext('bb_bill_detail')
+            end }
+        options[#options + 1] = { title = 'Cancel bill', description = 'They can no longer pay it', icon = 'ban', iconColor = '#E5484D',
+            onSelect = function()
+                local yes = lib.alertDialog({ header = ('Cancel bill #%d?'):format(b.id), content = ('%s to %s. They will no longer be able to pay it.'):format(money(b.amount), b.to or 'them'),
+                    centered = true, cancel = true, labels = { confirm = 'Cancel bill', cancel = 'Keep it' } })
+                if yes ~= 'confirm' then return lib.showContext('bb_bill_detail') end
+                local ok, msg = lib.callback.await('blaze_banking:server:billAction', false, 'cancel', b.id)
+                notify(msg, ok and 'success' or 'error')
+                mainMenu()
+            end }
+    end
+    lib.registerContext({ id = 'bb_bill_detail', title = ('Bill #%d'):format(b.id), menu = back, options = options })
+    lib.showContext('bb_bill_detail')
+end
+
+local function billRow(b, role, back)
+    local who = role == 'payer' and (b.from or '?') or (b.to or '?')
+    local bits = { '#' .. b.id }
+    if b.status ~= 'open' then bits[#bits + 1] = cap(b.status) elseif dueLine(b) then bits[#bits + 1] = dueLine(b) end
+    if b.reason then bits[#bits + 1] = b.reason end
+    return { title = ('%s · %s'):format(money(b.amount), who), description = table.concat(bits, ' · '), arrow = true,
+        icon = b.status == 'paid' and 'circle-check' or b.status == 'cancelled' and 'circle-xmark' or b.overdue and 'triangle-exclamation' or 'file-invoice-dollar',
+        iconColor = b.status == 'paid' and '#30A46C' or b.overdue and '#E5484D' or nil,
+        onSelect = function() detail(b, role, back) end }
+end
+
+---------------------------------------------------------------------------
+-- Lists
+---------------------------------------------------------------------------
+local function toPay(list, back)
+    list = list or lib.callback.await('blaze_banking:server:myBills', false) or {}
+    if #list == 0 then
+        notify('You have no open bills.', 'success')
+        if back then lib.showContext(back) end
+        return
+    end
+    local total, overdue, options = 0, 0, {}
+    for _, b in ipairs(list) do total = total + b.amount if b.overdue then overdue = overdue + 1 end end
+    if #list > 1 then
+        options[#options + 1] = { title = ('Pay all %d · %s'):format(#list, money(total)), description = 'Oldest first, until your bank runs out', icon = 'money-check-dollar', iconColor = '#30A46C',
+            onSelect = function()
+                local yes = lib.alertDialog({ header = ('Pay all %d bills?'):format(#list), content = ('%s from your bank account.'):format(money(total)), centered = true, cancel = true,
+                    labels = { confirm = 'Pay ' .. money(total), cancel = 'Back' } })
+                if yes ~= 'confirm' then return lib.showContext('bb_bill_pay') end
+                local ok, msg = lib.callback.await('blaze_banking:server:billAction', false, 'payAll')
+                notify(msg, ok and 'success' or 'error')
+                mainMenu()
+            end }
+    end
+    for _, b in ipairs(list) do options[#options + 1] = billRow(b, 'payer', 'bb_bill_pay') end
+    lib.registerContext({ id = 'bb_bill_pay', title = ('To pay · %s%s'):format(money(total), overdue > 0 and (' · %d overdue'):format(overdue) or ''), menu = back, options = options })
+    lib.showContext('bb_bill_pay')
+end
+
+local function sentList(list, back)
+    local options = {}
+    for _, b in ipairs(list) do options[#options + 1] = billRow(b, 'manage', 'bb_bill_sent') end
+    if #options == 0 then options[1] = { title = 'You haven\'t sent any bills yet.', readOnly = true } end
+    lib.registerContext({ id = 'bb_bill_sent', title = 'Bills you sent', menu = back, options = options })
+    lib.showContext('bb_bill_sent')
+end
+
+local function businessMenu(biz, back)
+    local options = {
+        { title = ('Open · %s'):format(money(biz.openTotal)), description = ('%d bill%s waiting to be paid'):format(biz.openCount, biz.openCount == 1 and '' or 's'), icon = 'hourglass-half', readOnly = true },
+        { title = ('Overdue · %s'):format(money(biz.overdueTotal)), description = ('%d past their due date'):format(biz.overdueCount), icon = 'triangle-exclamation',
+            iconColor = biz.overdueCount > 0 and '#E5484D' or nil, readOnly = true },
+        { title = ('Paid this week · %s'):format(money(biz.paidWeek)), description = ('%d bill%s'):format(biz.paidWeekCount, biz.paidWeekCount == 1 and '' or 's'), icon = 'circle-check', iconColor = '#30A46C', readOnly = true },
+    }
+    if #biz.staff > 0 then
+        options[#options + 1] = { title = 'Who billed what (30 days)', icon = 'users', arrow = true, onSelect = function()
+            local rows = {}
+            for _, s in ipairs(biz.staff) do
+                rows[#rows + 1] = { title = s.name, description = ('%d bill%s · %s paid'):format(s.count, s.count == 1 and '' or 's', money(s.paid)), icon = 'user', readOnly = true,
+                    metadata = { { label = 'Billed', value = money(s.total) }, { label = 'Paid', value = money(s.paid) } } }
+            end
+            lib.registerContext({ id = 'bb_bill_staff', title = biz.label .. ' · staff', menu = 'bb_bill_biz', options = rows })
+            lib.showContext('bb_bill_staff')
+        end }
+    end
+    for _, b in ipairs(biz.bills) do options[#options + 1] = billRow(b, 'manage', 'bb_bill_biz') end
+    lib.registerContext({ id = 'bb_bill_biz', title = biz.label .. ' · bills', menu = back, options = options })
+    lib.showContext('bb_bill_biz')
+end
+
+---------------------------------------------------------------------------
+-- Send a bill: who > as whom > lines (price list or custom) > note, due date > send
+---------------------------------------------------------------------------
+local builder -- forward
+
+local function lineMenu(draft, i)
+    local l = draft.items[i]
+    lib.registerContext({ id = 'bb_bill_line', title = l.label, menu = 'bb_bill_build', options = {
+        { title = 'Change quantity or price', icon = 'pen', onSelect = function()
+            local v = lib.inputDialog(l.label, {
+                { type = 'number', label = 'Quantity', default = l.qty, min = 1, max = 99, required = true },
+                { type = 'number', label = 'Price each', default = l.price, min = 0, max = draft.max, required = true, icon = 'dollar-sign' },
+            })
+            if v then l.qty, l.price = math.floor(v[1]), math.floor(v[2]) end
+            builder(draft)
+        end },
+        { title = 'Remove line', icon = 'trash', iconColor = '#E5484D', onSelect = function() table.remove(draft.items, i) builder(draft) end },
+    } })
+    lib.showContext('bb_bill_line')
+end
+
+local function addLine(draft, label, price)
+    if #draft.items >= draft.maxLines then notify(('At most %d lines on a bill.'):format(draft.maxLines), 'error') return builder(draft) end
+    local v = lib.inputDialog(label and ('Add · ' .. label) or 'Add a line', {
+        { type = 'input', label = 'Item', default = label, required = true, min = 2, max = 48, placeholder = 'Engine repair, treatment, ...' },
+        { type = 'number', label = 'Quantity', default = 1, min = 1, max = 99, required = true },
+        { type = 'number', label = 'Price each', default = price, min = 0, max = draft.max, required = true, icon = 'dollar-sign' },
+    })
+    if v then draft.items[#draft.items + 1] = { label = v[1], qty = math.floor(v[2]), price = math.floor(v[3]) } end
+    builder(draft)
+end
+
+local function pickPreset(draft)
+    local options = {}
+    for _, p in ipairs(draft.as.presets or {}) do
+        options[#options + 1] = { title = p.label, description = money(p.price), icon = 'tag', onSelect = function() addLine(draft, p.label, p.price) end }
+    end
+    lib.registerContext({ id = 'bb_bill_presets', title = draft.as.label .. ' · price list', menu = 'bb_bill_build', options = options })
+    lib.showContext('bb_bill_presets')
+end
+
+local function send(draft, total)
+    local yes = lib.alertDialog({
+        header = ('Send %s to %s?'):format(money(total), draft.target.label),
+        content = ('For **%s**%s  \n%s%s'):format(draft.as.label, draft.due > 0 and (' · due in %d day%s'):format(draft.due, draft.due == 1 and '' or 's') or ' · no due date',
+            linesText({ items = draft.items }), draft.note and ('  \n\n*%s*'):format(draft.note) or ''),
+        centered = true, cancel = true, labels = { confirm = 'Send bill', cancel = 'Back' },
+    })
+    if yes ~= 'confirm' then return builder(draft) end
+    local ok, msg = lib.callback.await('blaze_banking:server:sendBill', false, { target = draft.target.value, as = draft.as.value, items = draft.items, note = draft.note, due = draft.due })
+    notify(msg or (ok and 'Bill sent.' or 'Could not send the bill.'), ok and 'success' or 'error')
+    if not ok then builder(draft) end
+end
+
+builder = function(draft)
+    local total = 0
+    for _, l in ipairs(draft.items) do total = total + l.qty * l.price end
+    local options = {
+        { title = ('Total %s'):format(money(total)), description = ('%s · %d of %d lines'):format(draft.target.label, #draft.items, draft.maxLines),
+            icon = 'file-invoice-dollar', iconColor = total > draft.max and '#E5484D' or nil, readOnly = true },
+    }
+    for i, l in ipairs(draft.items) do
+        options[#options + 1] = { title = ('%s%s'):format(l.label, l.qty > 1 and (' ×' .. l.qty) or ''), description = ('%s each · %s'):format(money(l.price), money(l.qty * l.price)),
+            icon = 'receipt', arrow = true, onSelect = function() lineMenu(draft, i) end }
+    end
+    if draft.as.presets and #draft.as.presets > 0 then
+        options[#options + 1] = { title = 'Add from the price list', description = draft.as.label, icon = 'list', arrow = true, onSelect = function() pickPreset(draft) end }
+    end
+    options[#options + 1] = { title = 'Add a custom line', icon = 'plus', onSelect = function() addLine(draft) end }
+    options[#options + 1] = { title = 'Note', description = draft.note or 'Optional, shown on the bill', icon = 'note-sticky', onSelect = function()
+        local v = lib.inputDialog('Note', { { type = 'textarea', label = 'Note', default = draft.note, max = 255, autosize = true } })
+        if v then draft.note = (v[1] and #v[1] > 0) and v[1] or nil end
+        builder(draft)
+    end }
+    options[#options + 1] = { title = draft.due > 0 and ('Due in %d day%s'):format(draft.due, draft.due == 1 and '' or 's') or 'No due date', icon = 'calendar', onSelect = function()
+        local v = lib.inputDialog('Due date', { { type = 'number', label = 'Days to pay (0 = no due date)', default = draft.due, min = 0, max = draft.maxDue, required = true } })
+        if v then draft.due = math.floor(v[1]) end
+        builder(draft)
+    end }
+    if #draft.asList > 1 then
+        options[#options + 1] = { title = 'Bill as: ' .. draft.as.label, description = 'The money goes to this account', icon = 'building', onSelect = function()
+            local idx = 1
+            for i, a in ipairs(draft.asList) do if a.value == draft.as.value then idx = i end end
+            draft.as = draft.asList[idx % #draft.asList + 1]
+            builder(draft)
+        end }
+    end
+    options[#options + 1] = { title = ('Send bill · %s'):format(money(total)), icon = 'paper-plane', iconColor = '#30A46C', disabled = #draft.items == 0 or total < 1 or total > draft.max,
+        description = total > draft.max and ('A bill can be at most %s'):format(money(draft.max)) or nil, onSelect = function() send(draft, total) end }
+    lib.registerContext({ id = 'bb_bill_build', title = 'Bill for ' .. draft.target.label, menu = 'bb_bill_who', options = options })
+    lib.showContext('bb_bill_build')
+end
 
 local function sendBill()
     local o, err = lib.callback.await('blaze_banking:server:billOptions', false)
     if not o then return notify(err or 'You can\'t send bills.', 'error') end
     if #o.targets == 0 then return notify(('Nobody within %.0f m to bill.'):format(BL.distance or 5.0), 'error') end
-    local v = lib.inputDialog('Send a bill', {
-        { type = 'select', label = 'Who', options = o.targets, default = o.targets[1].value, required = true },
-        { type = 'select', label = 'Bill as', options = o.as, default = o.as[1].value, required = true, description = 'The money goes to this account' },
-        { type = 'number', label = ('Amount (max %s)'):format(money(o.max)), min = 1, max = o.max, required = true, icon = 'dollar-sign' },
-        { type = 'input', label = 'Reason', required = true, min = 2, max = 128, placeholder = 'Engine repair, treatment, ...' },
-    })
-    if not v then return end
-    local ok, msg = lib.callback.await('blaze_banking:server:sendBill', false, { target = v[1], as = v[2], amount = v[3], reason = v[4] })
-    notify(msg or (ok and 'Bill sent.' or 'Could not send the bill.'), ok and 'success' or 'error')
-end
-
-local function pay(b)
-    local yes = lib.alertDialog({ header = ('Pay %s?'):format(money(b.amount)), content = ('Bill #%d from **%s**  \n%s  \n\nPaid from your bank account.'):format(b.id, b.from, b.reason or ''),
-        centered = true, cancel = true, labels = { confirm = 'Pay', cancel = 'Later' } })
-    if yes ~= 'confirm' then return false end
-    local ok, msg = lib.callback.await('blaze_banking:server:payBill', false, b.id)
-    notify(msg or (ok and 'Paid.' or 'Could not pay.'), ok and 'success' or 'error')
-    return ok
-end
-
-local function myBills()
-    local list = lib.callback.await('blaze_banking:server:myBills', false) or {}
-    if #list == 0 then return notify('You have no open bills.', 'success') end
-    local total, options = 0, {}
-    for _, b in ipairs(list) do
-        total = total + b.amount
-        options[#options + 1] = { title = ('%s · %s'):format(money(b.amount), b.from), description = ('#%d · %s'):format(b.id, b.reason or ''), icon = 'file-invoice-dollar',
-            onSelect = function() pay(b) myBills() end }
+    local options = {}
+    for _, t in ipairs(o.targets) do
+        options[#options + 1] = { title = t.label, description = ('ID %d · %.1f m away'):format(t.id, t.dist), icon = 'user', arrow = true, onSelect = function()
+            builder({ target = t, as = o.as[1], asList = o.as, items = {}, note = nil, due = o.dueDays, maxDue = o.maxDueDays, max = o.max, maxLines = o.maxLines })
+        end }
     end
-    lib.registerContext({ id = 'bb_bills', title = ('Open bills · %s'):format(money(total)), options = options })
-    lib.showContext('bb_bills')
+    lib.registerContext({ id = 'bb_bill_who', title = 'Who are you billing?', menu = 'bb_bill_main', options = options })
+    lib.showContext('bb_bill_who')
 end
 
-RegisterCommand(BL.command or 'bill', sendBill, false)
-RegisterCommand(BL.payCommand or 'bills', myBills, false)
+---------------------------------------------------------------------------
+-- /bill main menu
+---------------------------------------------------------------------------
+mainMenu = function()
+    local m = lib.callback.await('blaze_banking:server:billMenu', false)
+    if not m then return notify('Bills are turned off.', 'error') end
+    local owe, overdue = 0, 0
+    for _, b in ipairs(m.open) do owe = owe + b.amount if b.overdue then overdue = overdue + 1 end end
+    local sentOpen = 0
+    for _, b in ipairs(m.sent) do if b.status == 'open' then sentOpen = sentOpen + 1 end end
+    local options = {
+        { title = 'Send a bill', description = 'To someone near you, with a price list', icon = 'file-signature', arrow = true, onSelect = sendBill },
+        { title = ('Bills to pay · %s'):format(money(owe)), description = #m.open == 0 and 'Nothing to pay' or ('%d open%s'):format(#m.open, overdue > 0 and (', %d overdue'):format(overdue) or ''),
+            icon = overdue > 0 and 'triangle-exclamation' or 'wallet', iconColor = overdue > 0 and '#E5484D' or nil, arrow = #m.open > 0,
+            onSelect = function() toPay(m.open, 'bb_bill_main') end },
+        { title = 'Bills you sent', description = ('%d recent, %d still open'):format(#m.sent, sentOpen), icon = 'paper-plane', arrow = true, onSelect = function() sentList(m.sent, 'bb_bill_main') end },
+    }
+    for _, biz in ipairs(m.business) do
+        options[#options + 1] = { title = biz.label .. ' · bills', description = ('%s open%s · %s paid this week'):format(money(biz.openTotal),
+            biz.overdueCount > 0 and (', %d overdue'):format(biz.overdueCount) or '', money(biz.paidWeek)), icon = 'building', arrow = true,
+            onSelect = function() businessMenu(biz, 'bb_bill_main') end }
+    end
+    lib.registerContext({ id = 'bb_bill_main', title = 'Billing', options = options })
+    lib.showContext('bb_bill_main')
+end
+
+RegisterCommand(BL.command or 'bill', function() mainMenu() end, false)
+RegisterCommand(BL.payCommand or 'bills', function() toPay() end, false)
+exports('OpenBilling', function() mainMenu() end)
 exports('SendBill', sendBill)
-exports('OpenBills', myBills)
+exports('OpenBills', function() toPay() end)
 
 -- a new bill: offer to pay it now
 RegisterNetEvent('blaze_banking:client:billIn', function(b)
@@ -54,7 +307,14 @@ RegisterNetEvent('blaze_banking:client:billIn', function(b)
     pay(b)
 end)
 
+-- a reminder from whoever sent it
+RegisterNetEvent('blaze_banking:client:billReminder', function(b)
+    lib.notify({ title = 'Bill reminder', description = ('%s from %s is still unpaid%s.'):format(money(b.amount), b.from, dueLine(b) and (' (' .. dueLine(b):lower() .. ')') or ''),
+        type = 'warning', duration = 9000 })
+    pay(b)
+end)
+
 CreateThread(function()
-    TriggerEvent('chat:addSuggestion', '/' .. (BL.command or 'bill'), 'Send a bill to someone near you')
+    TriggerEvent('chat:addSuggestion', '/' .. (BL.command or 'bill'), 'Billing: send a bill, pay yours, see your business\'s bills')
     TriggerEvent('chat:addSuggestion', '/' .. (BL.payCommand or 'bills'), 'Your open bills')
 end)

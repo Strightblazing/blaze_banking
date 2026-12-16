@@ -141,6 +141,7 @@ end)
 -- Society actions
 ---------------------------------------------------------------------------
 local SA = {}
+Society.actions = SA -- other files add theirs (bills.lua: cancelBill, remindBill)
 
 SA.setAccess = function(src, job, d)
     local grade = tonumber(d.grade)

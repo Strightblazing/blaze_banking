@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (2026-12-16)
+
+- **Billing menu** (`/bill`, ox_lib): send bills with several lines from a per-job price list (`Config.bills.presets`)
+  or your own, a note and a due date; pay yours one by one or all at once; see the bills you sent; bosses see their
+  business's bills (open, overdue, paid this week, who billed what) with Remind and Cancel.
+- Bills have due dates (overdue ones are marked) and reminders (`remindCooldown`).
+- App: the Bills tab has To pay / Paid / Sent / per-business tabs, search, Pay all and a detail sheet with every line.
+  The society screen has a Bills tab.
+- bs_billing is no longer needed: with it stopped, its unpaid invoices are moved into Blaze Banking bills on start.
+- `CreateBill` takes lines, a note and a due date; new `OpenBilling` export and `blaze_banking:server:billPaid` event.
+
 ## 1.2.1 (2026-12-16)
 
 - The screen no longer flashes on every key while typing a PIN or a search (the fade-in only plays when the screen changes).

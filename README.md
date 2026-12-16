@@ -21,7 +21,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | **Savings** | Weekly interest (capped), a goal with a progress bar. |
 | **Shared accounts** | The owner sets deposit and withdraw rights per member. |
 | **Repeating transfers** | Daily or weekly; they run while the player is offline and pause after 3 failures. |
-| **Bills** | Our own: `/bill` sends one to someone near you (as yourself or for your job), `/bills` lists yours to pay, and a new bill pops up with Pay / Later. The app shows open, paid and sent bills (cancel your own). bs_billing invoices show too when it runs. |
+| **Bills** | `/bill` opens the billing menu: send a bill with several lines from your job's price list or your own, a note and a due date; pay yours (one or all); see the bills you sent; and, for bosses, the business's bills (open, overdue, paid this week, who billed what) with Remind and Cancel. `/bills` goes straight to yours. The app's Bills tab and the society screen show the same, with a detail sheet for each bill. |
 | **Wallet** | A `blaze_wallet` item that holds only the items in `Config.wallet.items` (cards, cash, ID by default). Cards inside it still work. New characters get one. |
 | **Bank creator** | `/bankcreator` (admins): place, move and delete ATMs and bank branches in game with a live preview. Saved in the database. |
 | **City books** | Read only, for the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
@@ -120,11 +120,35 @@ Bills (server):
 ```lua
 -- Bill a player (citizen ID). The money goes to account (a job / shared account or a citizen ID) when they pay.
 local id = exports.blaze_banking:CreateBill(issuerSource, payerCitizenId, 250, 'Tow from Route 68', 'mechanic', "Benny's")
+-- With lines, a note and a due date (amount is then the lines' total):
+exports.blaze_banking:CreateBill(src, cid, nil, nil, 'mechanic', "Benny's", nil, {
+    items = { { label = 'Repair', qty = 1, price = 600 }, { label = 'Parts', qty = 2, price = 80 } },
+    note = 'Thanks for coming in', dueDays = 3 })
 local open = exports.blaze_banking:GetOpenBills(citizenId)
 ```
 
-Client: `exports.blaze_banking:SendBill()`, `OpenBills()`, `exports.blaze_banking:OpenSociety(job, tab)` (tab: `funds`, `payroll`, `cards`), `OpenCity()`, `IsOpen()`.
+Server event `blaze_banking:server:billPaid` fires with `{ id, payer, account, amount, ref }` when a bill is paid.
+
+Client: `exports.blaze_banking:OpenBilling()`, `SendBill()`, `OpenBills()`, `exports.blaze_banking:OpenSociety(job, tab)` (tab: `funds`, `transactions`, `payroll`, `cards`, `bills`), `OpenCity()`, `IsOpen()`.
 The event `Renewed-Banking:client:openBankUI` still opens the bank.
+
+## Bills
+
+`/bill` opens the billing menu (ox_lib):
+
+- **Send a bill:** pick someone within `distance`, then build the bill: add lines from your job's price list
+  (`Config.bills.presets`) or your own, change quantity and price, add a note, set the due date, choose to bill as your job
+  (on duty) or yourself, and send. They get a popup to pay now or later.
+- **Bills to pay:** yours, with due dates and overdue ones marked. Pay one, or all at once.
+- **Bills you sent:** with Remind (the payer gets a notice, once every `remindCooldown` minutes) and Cancel.
+- **Your business's bills** (bosses, or everyone on the job with `businessView = 'all'`): open and overdue totals, paid
+  this week, who billed what in the last 30 days, and every bill with Remind and Cancel.
+
+The banking app's Bills tab has the same (To pay, Paid, Sent and one tab per business) with search and a detail sheet,
+and the society screen has a Bills tab. Blaze Medical's Bill patient sends Blaze Banking bills when both run.
+
+Moving from bs_billing: stop it (move it out of your started folders). On the next start its unpaid invoices are copied
+into Blaze Banking bills once each (`importBsBilling`), paying into the same business or person.
 
 ## Wallet
 
