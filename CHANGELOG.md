@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 (2026-12-16)
+
+- **Every balance change is in the history now.** Money another script moves without writing a transaction (the boss
+  menu, `addAccountMoney` / `removeAccountMoney`, qb-management's AddMoney / RemoveMoney, shops and fines taking from a
+  player's bank) shows as a Deposit or Withdrawal naming the script and its reason. Scripts that write their own
+  transaction (all of ours, and Renewed-Banking-style ones) still show only theirs. `Config.autoHistory = false` turns it off.
+- `addAccountMoney` / `removeAccountMoney` take an optional third argument, a reason shown in the history.
+
 ## 1.3.0 (2026-12-16)
 
 - **Billing menu** (`/bill`, ox_lib): send bills with several lines from a per-job price list (`Config.bills.presets`)

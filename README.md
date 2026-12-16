@@ -165,6 +165,13 @@ change the height, Backspace cancels. Each placed one can be teleported to, move
 the models in `Config.creator.atmProps` (they must also be in `Config.atm.models`). Branches have a name, teller model,
 whether they open accounts, and a map blip. Branches in `config.lua` keep working.
 
+## Transaction history
+
+Every change to a balance ends up in that account's history (the app's Activity and the society screen's Transactions).
+If a script moves money without writing its own transaction, Blaze Banking waits a moment and then writes one itself:
+"Withdrawal · <reason>" with the script's name (for example *By Boss menu*). Pass a reason as the third argument of
+`addAccountMoney` / `removeAccountMoney` to have it shown. `Config.autoHistory = false` turns this off.
+
 ## Config
 
 Everything is in `config.lua`: bills, the bank creator, card fees and limits, department card categories, ATM fee, pay stub retention, payroll caps,

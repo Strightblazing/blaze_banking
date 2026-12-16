@@ -38,6 +38,19 @@ CreateThread(function()
     end
 end)
 
+-- Personal bank money moved by any script (shops, fines, paychecks, ...) goes into the history too. Changes our own code
+-- makes are explained by the transaction it writes, so they don't show twice (see Bank.autoLog in main.lua).
+if Framework == 'qb' or Framework == 'qbx' then
+    AddEventHandler('QBCore:Server:OnMoneyChange', function(src, moneyType, amount, actionType, reason)
+        if moneyType ~= 'bank' or (actionType ~= 'add' and actionType ~= 'remove') then return end
+        local P = GetPlayerObject(src)
+        local cid = P and GetIdentifier(P)
+        amount = math.floor(tonumber(amount) or 0)
+        if not cid or amount <= 0 then return end
+        Bank.autoLog(cid, actionType == 'add' and amount or -amount, type(reason) == 'string' and reason or nil, actionType == 'add' and 'Incoming' or 'Payment')
+    end)
+end
+
 if Framework == 'qbx' then
     -- job/gang edits at runtime (blaze_bossmenu rank editor)
     AddEventHandler('qbx_core:server:onJobUpdate', function() Jobs = exports.qbx_core:GetJobs() end)

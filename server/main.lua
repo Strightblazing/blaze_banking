@@ -147,7 +147,88 @@ local function trim(list)
 end
 
 --- Renewed-Banking's handleTransaction, plus an optional category (paycheck, bonus, card, bill, fee, interest, transfer, cash, payroll)
-local function handleTransaction(account, title, amount, message, issuer, receiver, transType, transID, category)
+---------------------------------------------------------------------------
+-- Every balance change is written to the history. A change waits a moment (AUTO_WAIT); if whoever made it writes its own
+-- transaction for it in that time (our code always does, and so do scripts written for Renewed-Banking), that one is
+-- kept. Whatever is left unexplained is written as a plain deposit / withdrawal naming the script that did it.
+---------------------------------------------------------------------------
+local AUTO_WAIT = 3000
+local pending = {} -- see flushAuto
+local flushing = false -- true while writing an automatic line (it explains nothing)
+local handleTransaction -- forward
+
+local SCRIPT_NAMES = {
+    blaze_bossmenu = 'Boss menu', qbx_management = 'Boss menu', qbx_core = 'City', blaze_economy = 'Blaze Economy',
+    blaze_medical = 'Blaze Medical', blaze_fuel = 'Blaze Fuel', blaze_mechanic = 'Blaze Mechanic', lation_shops = 'Shops',
+    ['blaze_banking'] = Config.bankName,
+}
+local function scriptName(res)
+    if not res or res == '' then return Config.bankName end
+    return SCRIPT_NAMES[res] or res
+end
+
+local function guessCategory(text)
+    text = (text or ''):lower()
+    if text:find('paycheck') or text:find('salary') then return 'paycheck' end
+    if text:find('bill') or text:find('invoice') then return 'bill' end
+    if text:find('fuel') or text:find('shop') or text:find('store') or text:find('purchase') or text:find('bought') then return 'spending' end
+    if text:find('fee') or text:find('tax') then return 'fee' end
+end
+
+local function accountLabel(account)
+    if cachedAccounts[account] then return cachedAccounts[account].name or account end
+    return GetNameByCid and GetNameByCid(account) or account
+end
+
+-- [account] = { moved = signed sum of balance changes, logged = signed sum of transactions written, reasons, who }
+local function flushAuto(account)
+    local p = pending[account]
+    pending[account] = nil
+    if not p or p.moved == 0 then return end
+    local left = p.moved - p.logged
+    -- only the part of the move nobody explained, and never more than was moved
+    if left == 0 or (left > 0) ~= (p.moved > 0) then return end
+    if math.abs(left) > math.abs(p.moved) then left = p.moved end
+    local amount = math.abs(left)
+    local isIn = left > 0
+    local reason = #p.reasons > 0 and table.concat(p.reasons, ', ') or nil
+    local title = (isIn and 'Deposit' or 'Withdrawal') .. (reason and (' · ' .. reason) or '')
+    local message = reason and ('%s (%s)'):format(reason, p.who) or ('By %s'):format(p.who)
+    local label = accountLabel(account)
+    flushing = true
+    handleTransaction(account, title:sub(1, 64), amount, message, isIn and p.who or label, isIn and label or p.who, isIn and 'deposit' or 'withdraw', nil,
+        guessCategory(reason))
+    flushing = false
+end
+
+local function entry(account)
+    local p = pending[account]
+    if not p then
+        p = { moved = 0, logged = 0, reasons = {} }
+        pending[account] = p
+        SetTimeout(AUTO_WAIT, function() flushAuto(account) end)
+    end
+    return p
+end
+
+--- Note a balance change that may not have a transaction yet. signed: + in, - out.
+function Bank.autoLog(account, signed, reason, who)
+    signed = math.floor(tonumber(signed) or 0)
+    if not account or signed == 0 or Config.autoHistory == false then return end
+    local p = entry(account)
+    p.moved = p.moved + signed
+    p.who = p.who or who or Config.bankName
+    if type(reason) == 'string' and reason ~= '' and #p.reasons < 3 then p.reasons[#p.reasons + 1] = sanitizeMessage(reason):sub(1, 40) end
+end
+
+--- A transaction explains a balance change made just before or just after it
+local function explain(account, amount, transType)
+    if flushing or Config.autoHistory == false then return end
+    local p = entry(account)
+    p.logged = p.logged + (transType == 'deposit' and amount or -amount)
+end
+
+handleTransaction = function(account, title, amount, message, issuer, receiver, transType, transID, category)
     if type(account) ~= 'string' then return print(locale('err_trans_account', account)) end
     if type(title) ~= 'string' then return print(locale('err_trans_title', title)) end
     if type(amount) ~= 'number' then return print(locale('err_trans_amount', amount)) end
@@ -180,6 +261,7 @@ local function handleTransaction(account, title, amount, message, issuer, receiv
         local transactions = json.encode(p.transactions)
         MySQL.prepare('INSERT INTO player_transactions (id, transactions) VALUES (?, ?) ON DUPLICATE KEY UPDATE transactions = ?', { account, transactions, transactions })
     end
+    explain(account, amount, transType)
     TriggerEvent('blaze_banking:server:transaction', account, transaction)
     return transaction
 end
@@ -199,21 +281,24 @@ local function updateBalance(account)
     MySQL.prepare('UPDATE bank_accounts_new SET amount = ? WHERE id = ?', { cachedAccounts[account].amount, account })
 end
 
-function AddAccountMoney(account, amount)
+--- reason (optional): shown in the history when the caller doesn't write its own transaction
+function AddAccountMoney(account, amount, reason)
     amount = tonumber(amount)
     if not cachedAccounts[account] or not amount then return false end
     cachedAccounts[account].amount = cachedAccounts[account].amount + math.floor(amount)
     updateBalance(account)
+    Bank.autoLog(account, math.floor(amount), type(reason) == 'string' and reason or nil, scriptName(GetInvokingResource()))
     return true
 end
 exports('addAccountMoney', AddAccountMoney)
 
-function RemoveAccountMoney(account, amount)
+function RemoveAccountMoney(account, amount, reason)
     amount = tonumber(amount)
     if not cachedAccounts[account] or not amount then return false end
     if cachedAccounts[account].amount < amount then return false end
     cachedAccounts[account].amount = cachedAccounts[account].amount - math.floor(amount)
     updateBalance(account)
+    Bank.autoLog(account, -math.floor(amount), type(reason) == 'string' and reason or nil, scriptName(GetInvokingResource()))
     return true
 end
 exports('removeAccountMoney', RemoveAccountMoney)

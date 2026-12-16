@@ -91,6 +91,10 @@ Config = {
     ---------------------------------------------------------------------------
     -- Bills: our own (/bill to send, /bills or the app to pay), plus bs_billing invoices if it runs.
     ---------------------------------------------------------------------------
+    -- Every balance change goes into the history, even ones another script makes without writing a transaction
+    -- (boss menu, shops, other scripts). false = only what scripts write themselves, like Renewed-Banking.
+    autoHistory = true,
+
     bills = {
         enabled = true,
         own = true,              -- our own bills (false = only bs_billing)
