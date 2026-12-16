@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.2 (2026-12-16)
+
+- **Click a transaction** (Overview, Activity, or the society's Transactions) to open its details: who did it and their
+  rank, e.g. "Alex Rivera (Captain) took $1 out of Los Santos EMS on December 16 at 5:17 PM", the reason, from / to,
+  the script it came through, category, exact time and reference.
+- Every transaction now records who did it ("Done by"): anything done in the app, `/bill`, card payments and bonuses.
+  `addAccountMoney` / `removeAccountMoney` take an optional fourth argument, the player's server id; Blaze Boss Menu
+  passes it, so its deposits and withdrawals name the boss.
+
 ## 1.3.1 (2026-12-16)
 
 - **Every balance change is in the history now.** Money another script moves without writing a transaction (the boss

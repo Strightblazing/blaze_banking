@@ -248,9 +248,44 @@ function vOverview() {
   </div></div>`;
 }
 
+/* ---- transaction detail sheet ---- */
+const txIdx = {};
+let txSeq = 0;
+// t: a transaction (personal / account: trans_type; society history: type). acct: account name it belongs to.
+function txKey(t, acct) { const k = 't' + (++txSeq); txIdx[k] = { t, acct }; return k; }
+function txSentence(t, dep, acct) {
+  const who = t.by ? (t.byRank ? `${t.by} (${t.byRank})` : t.by) : null;
+  const amt = fmt(t.amount);
+  const at = new Date(t.time * 1000).toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const place = acct || 'the account';
+  if (who) return `${who} ${dep ? 'put' : 'took'} ${amt} ${dep ? 'into' : 'out of'} ${place} on ${at}.`;
+  if (t.source) return `${t.source} ${dep ? 'added' : 'removed'} ${amt} ${dep ? 'to' : 'from'} ${place} on ${at}.`;
+  return `${amt} ${dep ? 'came into' : 'went out of'} ${place} on ${at}.`;
+}
+function txDetail(key) {
+  const it = txIdx[key];
+  if (!it) return;
+  const t = it.t, dep = (t.trans_type || t.type) === 'deposit';
+  const cat = CAT[catOf({ ...t, trans_type: t.trans_type || t.type })] || 'Other';
+  const facts = [
+    ['Done by', t.by ? (t.byRank ? `${t.by} · ${t.byRank}` : t.by) : ''],
+    ['Account', it.acct], [dep ? 'From' : 'Paid by', t.issuer], [dep ? 'Into' : 'To', t.receiver],
+    ['Through', t.source], ['Category', cat],
+    ['When', new Date(t.time * 1000).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })],
+    ['Reference', t.trans_id || t.id],
+  ].filter((x) => x[1]).map(([k, v]) => `<div class="between s13" style="padding:7px 0;border-bottom:1px solid var(--row);gap:16px"><span class="faint">${k}</span><span style="text-align:right;word-break:break-word">${esc(v)}</span></div>`).join('');
+  modalEl.innerHTML = `<div class="modalbg" data-m="bg"><div class="modal fade" style="width:460px"><div class="between"><h2>${esc(t.title || 'Transaction')}</h2><span class="tag ${dep ? 'ok' : 'bad'}">${dep ? 'Money in' : 'Money out'}</span></div>
+    <div class="num ${dep ? 'in' : 'out'}" style="font-size:32px;font-weight:700">${signed(t.amount, dep)}</div>
+    <div style="font-size:15px;line-height:1.45">${esc(txSentence(t, dep, it.acct))}</div>
+    ${t.message ? `<div class="card s13" style="padding:12px;background:var(--card2)">${esc(t.message)}</div>` : ''}
+    <div>${facts}</div>
+    <div class="gap10" style="justify-content:flex-end"><button class="btn" data-m="cancel">Close</button></div></div></div>`;
+  modalEl.querySelector('[data-m=bg]').onclick = (e) => { if (e.target.dataset.m === 'bg' || e.target.closest('[data-m=cancel]')) modalEl.innerHTML = ''; };
+}
+
 function txRow(t) {
   const c = catOf(t), dep = t.trans_type === 'deposit';
-  return `<div class="trow"><div class="ticon">${ico(CAT_ICON[c] || 'list', 16)}</div><div class="grow"><div class="ell" style="font-size:14px;font-weight:500">${esc(t.title)}</div><div class="small faint ell">${esc(t.message || '')} · ${when(t.time)}</div></div><div class="num ${dep ? 'in' : 'out'}" style="font-size:15px;font-weight:600">${signed(t.amount, dep)}</div></div>`;
+  return `<div class="trow" style="cursor:pointer" data-a="txOpen" data-k="${txKey(t, t.acctName)}"><div class="ticon">${ico(CAT_ICON[c] || 'list', 16)}</div><div class="grow"><div class="ell" style="font-size:14px;font-weight:500">${esc(t.title)}</div><div class="small faint ell">${esc(t.message || '')} · ${when(t.time)}</div></div><div class="num ${dep ? 'in' : 'out'}" style="font-size:15px;font-weight:600">${signed(t.amount, dep)}</div></div>`;
 }
 
 /* ---- activity ---- */
@@ -273,7 +308,7 @@ function vActivity() {
     <div class="row"><div class="stat"><div class="small faint">${MON[new Date().getMonth()]} in</div><div class="v num in">+ ${fmt(mIn)}</div></div><div class="stat"><div class="small faint">${MON[new Date().getMonth()]} out</div><div class="v num out">− ${fmt(mOut)}</div></div>
       <div class="stat"><div class="small faint">Fees this month</div><div class="v num">${fmt(fees)}</div></div><div class="stat"><div class="small faint">Showing</div><div class="v num">${tx.length} ${tx.length === 1 ? 'line' : 'lines'}</div></div></div>
     <section class="table"><div class="thead" style="${cols}"><span>When</span><span>Description</span><span>Category</span><span>Account</span><span style="text-align:right">Amount</span></div>
-      ${tx.slice(0, 150).map((t) => { const dep = t.trans_type === 'deposit'; return `<div class="tr" style="${cols}"><span class="s13 muted">${when(t.time)}</span><span class="grow"><span style="font-weight:500" class="ell">${esc(t.title)}</span><br><span class="small faint">${esc(t.message || '')}</span></span><span><span class="tag">${esc(CAT[catOf(t)] || 'Other')}</span></span><span class="s13 muted ell">${esc(t.acctName)}</span><span class="num ${dep ? 'in' : 'out'}" style="text-align:right;font-weight:600">${signed(t.amount, dep)}</span></div>`; }).join('') || '<div class="empty">Nothing here yet.</div>'}
+      ${tx.slice(0, 150).map((t) => { const dep = t.trans_type === 'deposit'; return `<div class="tr" style="${cols};cursor:pointer" data-a="txOpen" data-k="${txKey(t, t.acctName)}"><span class="s13 muted">${when(t.time)}</span><span class="grow"><span style="font-weight:500" class="ell">${esc(t.title)}</span><br><span class="small faint">${esc(t.message || '')}</span></span><span><span class="tag">${esc(CAT[catOf(t)] || 'Other')}</span></span><span class="s13 muted ell">${esc(t.acctName)}</span><span class="num ${dep ? 'in' : 'out'}" style="text-align:right;font-weight:600">${signed(t.amount, dep)}</span></div>`; }).join('') || '<div class="empty">Nothing here yet.</div>'}
     </section></div>`;
 }
 
@@ -596,7 +631,7 @@ function vSocTx(s) {
     <div class="row"><div class="stat"><div class="small faint">In (shown)</div><div class="v num in">+ ${fmt(sum(tx, true))}</div></div><div class="stat"><div class="small faint">Out (shown)</div><div class="v num out">− ${fmt(sum(tx, false))}</div></div>
       <div class="stat"><div class="small faint">Balance</div><div class="v num">${fmt(s.balance)}</div></div><div class="stat"><div class="small faint">Showing</div><div class="v num">${tx.length} of ${all.length}</div></div></div>
     <section class="table"><div class="thead" style="${cols}"><span>When</span><span>Description</span><span>Category</span><span>By / to</span><span style="text-align:right">Amount</span></div>
-      ${tx.map((t) => { const dep = t.type === 'deposit'; const who = dep ? t.issuer : t.receiver; return `<div class="tr" style="${cols}"><span class="s13 muted">${when(t.time)}</span><span style="min-width:0"><span class="ell" style="display:block;font-weight:500">${esc(t.title)}</span><span class="small faint ell" style="display:block">${esc(t.message || '')}</span></span><span><span class="tag">${esc(CAT[catOf(t)] || 'Other')}</span></span><span class="s13 muted ell">${esc(who || '')}</span><span class="num ${dep ? 'in' : 'out'}" style="text-align:right;font-weight:600">${signed(t.amount, dep)}</span></div>`; }).join('') || '<div class="empty">No transactions match.</div>'}
+      ${tx.map((t) => { const dep = t.type === 'deposit'; const who = t.by || (dep ? t.issuer : t.receiver); return `<div class="tr" style="${cols};cursor:pointer" data-a="txOpen" data-k="${txKey(t, s.label)}"><span class="s13 muted">${when(t.time)}</span><span style="min-width:0"><span class="ell" style="display:block;font-weight:500">${esc(t.title)}</span><span class="small faint ell" style="display:block">${esc(t.message || '')}</span></span><span><span class="tag">${esc(CAT[catOf(t)] || 'Other')}</span></span><span class="s13 muted ell">${esc(who || '')}</span><span class="num ${dep ? 'in' : 'out'}" style="text-align:right;font-weight:600">${signed(t.amount, dep)}</span></div>`; }).join('') || '<div class="empty">No transactions match.</div>'}
     </section><div class="s13 faint">The last ${all.length} transactions on the ${esc(s.label)} account.</div></div>`;
 }
 
@@ -746,6 +781,7 @@ const H = {
   billTab: (el) => { S.billTab = el.dataset.v; S.bizFilter = 'open'; render(); },
   bizFilter: (el) => { S.bizFilter = el.dataset.v; render(); },
   billOpen: (el) => billDetail(el.dataset.k),
+  txOpen: (el) => txDetail(el.dataset.k),
   printStub: (el) => act('printStub', { id: +el.dataset.v }),
   orderCard: () => {
     const opts = accounts().filter((a) => a.kind === 'personal' || ((a.kind === 'shared' || a.kind === 'savings') && (a.role === 'owner' || a.role === 'member'))).map((a) => ({ value: a.id, label: acctLabel(a) }));
@@ -927,7 +963,7 @@ const Mock = {
       grades: [{ level: 0, name: 'Trainee', view: true, deposit: false, withdrawDaily: 0 }, { level: 1, name: 'EMT', view: true, deposit: true, withdrawDaily: 0 }, { level: 2, name: 'Paramedic', view: true, deposit: true, withdrawDaily: 0 }, { level: 3, name: 'Captain', view: true, deposit: true, withdrawDaily: 5000 }, { level: 4, name: 'Chief', isboss: true }],
       staff: [{ cid: 'ABC12345', name: 'Alex Rivera', gradeLabel: 'Chief', hours: 18, rate: 120, online: true, onduty: true, isMe: true }, { cid: 'QRS55555', name: 'Mara Quinn', gradeLabel: 'Paramedic', hours: 21, rate: 64, online: false }, { cid: 'JKL22222', name: 'Jordan Lee', gradeLabel: 'EMT', hours: 9.5, rate: 54, online: true, onduty: true }, { cid: 'SAM33333', name: 'Sam Okafor', gradeLabel: 'Trainee', hours: 3, rate: 30, online: true }],
       cards: [{ id: 'AMBU-D-0917', holder: 'Alex Rivera', purpose: 'Fuel + supplies', limit: 2500, spent: 1340, status: 'active', allowed: { fuel: true, pharmacy: true }, issuedBy: 'Dr. A. Reyes' }, { id: 'AMBU-D-0922', holder: 'Mara Quinn', purpose: 'Fuel', limit: 500, spent: 480, status: 'active', allowed: { fuel: true }, issuedBy: 'Alex Rivera' }, { id: 'AMBU-D-0901', holder: 'Casey Ward', limit: 500, spent: 0, status: 'cancelled', allowed: { fuel: true } }],
-      billsOn: true, bills: Mock.data().bills.business[0], history: [{ title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
+      billsOn: true, bills: Mock.data().bills.business[0], history: [{ title: 'Withdrawal · Supplies run', message: 'Supplies run (Boss menu)', amount: 1, type: 'withdraw', time: now - 600, by: 'Alex Rivera', byRank: 'Captain', source: 'Boss menu', issuer: 'Los Santos EMS', receiver: 'Boss menu', id: 'TX-88213' }, { title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d, by: 'Alex Rivera', byRank: 'Captain', issuer: 'Los Santos EMS', receiver: 'Mara Quinn', id: 'TX-88190' }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
   },
   atm() { return { requireCard: true, cards: [{ id: 'BLZ-C-4821', kind: 'personal', name: 'Blaze Banking Debit ·· 4821', holder: 'Alex Rivera', account: 'Personal checking' }, { id: 'AMBU-D-0917', kind: 'dept', name: 'Los Santos EMS ·· 0917', holder: 'Alex Rivera', account: 'Los Santos EMS', blocked: "Department cards can't take cash." }] }; },
 };

@@ -59,11 +59,15 @@ end
 
 --- Bonus from a society to one employee (used by blaze_bossmenu's Give bonus). Server-side only.
 --- by: source of the boss (nil = system). Returns ok, msg
-exports('PayBonus', function(by, job, cid, amount, reason)
+local function payBonus(by, job, cid, amount, reason)
     local bcid, bname = nil, 'Boss'
     if by then bcid, bname = cidName(by) end
     local ok, msg = Society.pay(job, cid, amount, 'bonus', { note = reason, issuedBy = bcid, issuedByName = bname })
     return ok, msg
+end
+exports('PayBonus', function(by, job, cid, amount, reason)
+    if type(by) == 'number' then return Bank.as(by, payBonus, by, job, cid, amount, reason) end
+    return payBonus(by, job, cid, amount, reason)
 end)
 
 --- Pay anyone from a society with a stub (kind 'payroll'). Server-side only.
@@ -119,7 +123,8 @@ function Society.data(src, job)
     local history = {}
     for i = 1, math.min(#acc.transactions, 200) do
         local t = acc.transactions[i]
-        history[#history + 1] = { title = t.title, message = t.message, amount = t.amount, type = t.trans_type, issuer = t.issuer, receiver = t.receiver, time = t.time, category = t.category }
+        history[#history + 1] = { id = t.trans_id, title = t.title, message = t.message, amount = t.amount, type = t.trans_type, issuer = t.issuer, receiver = t.receiver, time = t.time, category = t.category,
+            by = t.by, byRank = t.byRank, source = t.source }
     end
     local weekly = inn > 0 and out > 0 and out - inn or 0
     return {

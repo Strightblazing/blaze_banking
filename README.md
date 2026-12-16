@@ -170,7 +170,8 @@ whether they open accounts, and a map blip. Branches in `config.lua` keep workin
 Every change to a balance ends up in that account's history (the app's Activity and the society screen's Transactions).
 If a script moves money without writing its own transaction, Blaze Banking waits a moment and then writes one itself:
 "Withdrawal · <reason>" with the script's name (for example *By Boss menu*). Pass a reason as the third argument of
-`addAccountMoney` / `removeAccountMoney` to have it shown. `Config.autoHistory = false` turns this off.
+`addAccountMoney` / `removeAccountMoney` to have it shown, and the player's server id as the fourth to show who did it.
+Clicking a transaction opens its details: who did it (with their rank), the reason, from / to, the script and the time. `Config.autoHistory = false` turns this off.
 
 ## Config
 

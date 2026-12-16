@@ -9,6 +9,44 @@ local memberPerms = {}   -- [account][cid] = { deposit = bool, withdraw = bool }
 local MAX_TRANS = 400    -- transactions kept per account (Renewed kept every one forever)
 Bank = { accounts = cachedAccounts, players = cachedPlayers, meta = accountMeta, perms = memberPerms }
 
+---------------------------------------------------------------------------
+-- Who is doing it: while a player's request runs, every transaction it writes records that player ("Done by").
+-- Every lib.callback of this resource runs as the player who sent it; exports that take a player do the same.
+---------------------------------------------------------------------------
+local actors = setmetatable({}, { __mode = 'k' }) -- [coroutine] = player source
+function Bank.as(src, fn, ...)
+    local co = coroutine.running()
+    if not co or type(src) ~= 'number' or src <= 0 then return fn(...) end
+    local prev = actors[co]
+    actors[co] = src
+    local res = table.pack(pcall(fn, ...))
+    actors[co] = prev
+    if not res[1] then error(res[2], 0) end
+    return table.unpack(res, 2, res.n)
+end
+function Bank.actor()
+    local co = coroutine.running()
+    return co and actors[co] or nil
+end
+
+do
+    local register = lib.callback.register
+    lib.callback.register = function(name, fn)
+        return register(name, function(src, ...) return Bank.as(src, fn, src, ...) end)
+    end
+end
+
+--- Name and rank (in this account's job, if they have it) of a player
+local function whoIs(src, account)
+    local P = src and GetPlayerObject(src)
+    if not P then return nil end
+    local name = GetCharacterName(P)
+    local job = GetJobInfo(P)
+    local rank = job and job.name == account and job.gradeLabel or nil
+    return name, rank
+end
+Bank.whoIs = whoIs
+
 local function money(n) return ('$%s'):format(lib.math.groupdigits(math.floor(tonumber(n) or 0))) end
 Bank.money = money
 
@@ -155,6 +193,7 @@ end
 local AUTO_WAIT = 3000
 local pending = {} -- see flushAuto
 local flushing = false -- true while writing an automatic line (it explains nothing)
+local forcedBy -- { name, rank } for the automatic line being written
 local handleTransaction -- forward
 
 local SCRIPT_NAMES = {
@@ -196,9 +235,11 @@ local function flushAuto(account)
     local message = reason and ('%s (%s)'):format(reason, p.who) or ('By %s'):format(p.who)
     local label = accountLabel(account)
     flushing = true
+    forcedBy = p.by and { p.by, p.byRank } or nil
     handleTransaction(account, title:sub(1, 64), amount, message, isIn and p.who or label, isIn and label or p.who, isIn and 'deposit' or 'withdraw', nil,
         guessCategory(reason))
     flushing = false
+    forcedBy = nil
 end
 
 local function entry(account)
@@ -212,12 +253,17 @@ local function entry(account)
 end
 
 --- Note a balance change that may not have a transaction yet. signed: + in, - out.
-function Bank.autoLog(account, signed, reason, who)
+function Bank.autoLog(account, signed, reason, who, bySrc)
     signed = math.floor(tonumber(signed) or 0)
     if not account or signed == 0 or Config.autoHistory == false then return end
     local p = entry(account)
     p.moved = p.moved + signed
     p.who = p.who or who or Config.bankName
+    if not p.by then
+        local s = tonumber(bySrc) or Bank.actor()
+        if s then p.by, p.byRank = whoIs(s, account)
+        elseif type(bySrc) == 'string' and bySrc ~= '' then p.by = sanitizeMessage(bySrc):sub(1, 48) end
+    end
     if type(reason) == 'string' and reason ~= '' and #p.reasons < 3 then p.reasons[#p.reasons + 1] = sanitizeMessage(reason):sub(1, 40) end
 end
 
@@ -249,6 +295,12 @@ handleTransaction = function(account, title, amount, message, issuer, receiver, 
         time = os.time(),
         category = type(category) == 'string' and category or nil,
     }
+    if forcedBy then
+        transaction.by, transaction.byRank = forcedBy[1], forcedBy[2]
+    else
+        transaction.by, transaction.byRank = whoIs(Bank.actor(), account)
+    end
+    transaction.source = GetInvokingResource() and GetInvokingResource() ~= RES and scriptName(GetInvokingResource()) or nil
     if cachedAccounts[account] then
         local list = cachedAccounts[account].transactions
         table.insert(list, 1, transaction) trim(list)
@@ -282,23 +334,24 @@ local function updateBalance(account)
 end
 
 --- reason (optional): shown in the history when the caller doesn't write its own transaction
-function AddAccountMoney(account, amount, reason)
+--- by (optional): the player's server id (or a name) who did it, shown as "Done by"
+function AddAccountMoney(account, amount, reason, by)
     amount = tonumber(amount)
     if not cachedAccounts[account] or not amount then return false end
     cachedAccounts[account].amount = cachedAccounts[account].amount + math.floor(amount)
     updateBalance(account)
-    Bank.autoLog(account, math.floor(amount), type(reason) == 'string' and reason or nil, scriptName(GetInvokingResource()))
+    Bank.autoLog(account, math.floor(amount), type(reason) == 'string' and reason or nil, scriptName(GetInvokingResource()), by)
     return true
 end
 exports('addAccountMoney', AddAccountMoney)
 
-function RemoveAccountMoney(account, amount, reason)
+function RemoveAccountMoney(account, amount, reason, by)
     amount = tonumber(amount)
     if not cachedAccounts[account] or not amount then return false end
     if cachedAccounts[account].amount < amount then return false end
     cachedAccounts[account].amount = cachedAccounts[account].amount - math.floor(amount)
     updateBalance(account)
-    Bank.autoLog(account, -math.floor(amount), type(reason) == 'string' and reason or nil, scriptName(GetInvokingResource()))
+    Bank.autoLog(account, -math.floor(amount), type(reason) == 'string' and reason or nil, scriptName(GetInvokingResource()), by)
     return true
 end
 exports('removeAccountMoney', RemoveAccountMoney)

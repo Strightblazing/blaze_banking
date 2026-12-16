@@ -274,7 +274,7 @@ function Cards.chargeDept(src, amount, category, merchant)
     end
     return false, lastWhy or 'No department card.'
 end
-exports('ChargeDeptCard', Cards.chargeDept)
+exports('ChargeDeptCard', function(src, ...) return Bank.as(src, Cards.chargeDept, src, ...) end)
 
 --- The most a carried department card can pay for a category right now (weekly limit left, capped by the department's balance).
 --- Returns left, cardId, accountLabel, account (0 when no card works)
@@ -293,7 +293,9 @@ end)
 
 --- Pay for something: a department card that allows the category first, else the player's bank.
 --- Returns ok, 'dept'|'bank', cardId|nil
-exports('PayWithCard', function(src, amount, category, merchant)
+local payWithCard
+exports('PayWithCard', function(src, ...) return Bank.as(src, payWithCard, src, ...) end)
+payWithCard = function(src, amount, category, merchant)
     amount = math.floor(tonumber(amount) or 0)
     if amount <= 0 then return false end
     if C.enabled then
@@ -307,7 +309,7 @@ exports('PayWithCard', function(src, amount, category, merchant)
         return true, 'bank'
     end
     return false
-end)
+end
 
 --- Does the player carry a department card that would pay this? (for scripts that want to show the option)
 exports('HasDeptCard', function(src, category, amount)
