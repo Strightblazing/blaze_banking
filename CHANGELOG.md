@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 (2026-12-16)
+
+- Society and gang transactions show only on the society screen's Transactions tab, no longer in your personal Overview
+  and Activity.
+
 ## 1.3.2 (2026-12-16)
 
 - **Click a transaction** (Overview, Activity, or the society's Transactions) to open its details: who did it and their

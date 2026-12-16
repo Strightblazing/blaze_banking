@@ -516,7 +516,8 @@ local function accountView(id, acc, access)
         id = id, number = id, name = acc.name, kind = access.kind, role = access.role, balance = acc.amount, frozen = acc.frozen,
         canDeposit = access.deposit, canWithdraw = access.withdraw, withdrawLeft = access.withdrawLeft, members = members,
         goal = meta.goal, goalLabel = meta.goalLabel, lastInterest = meta.lastInterest,
-        transactions = acc.transactions,
+        -- society and gang history is only shown on the society screen (Transactions tab), never in personal Activity
+        transactions = (access.kind == 'society' or access.kind == 'gang') and {} or acc.transactions,
     }
 end
 

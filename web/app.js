@@ -140,7 +140,7 @@ const accById = (id) => accounts().find((a) => a.id === id);
 const savingsAcc = () => accounts().find((a) => a.kind === 'savings');
 function allTx() {
   const out = [];
-  accounts().forEach((a) => (a.transactions || []).forEach((t) => out.push({ ...t, acct: a.id, acctName: a.kind === 'personal' ? 'Personal checking' : a.name })));
+  accounts().filter((a) => a.kind !== 'society' && a.kind !== 'gang').forEach((a) => (a.transactions || []).forEach((t) => out.push({ ...t, acct: a.id, acctName: a.kind === 'personal' ? 'Personal checking' : a.name })));
   out.sort((x, y) => (y.time || 0) - (x.time || 0));
   return out;
 }
@@ -304,7 +304,7 @@ function vActivity() {
   const cols = 'grid-template-columns:130px minmax(0,1fr) 120px 170px 130px';
   return `<div class="stack" style="gap:18px">
     <div class="gap10" style="align-items:center">${cats.map((c) => `<button class="chip${S.filter === c ? ' on' : ''}" data-a="filter" data-v="${c}">${c === 'all' ? 'All' : CAT[c]}</button>`).join('')}
-      <div class="grow"></div><label class="field" style="flex-direction:row;align-items:center;gap:8px">Account <select class="inp" style="height:40px" data-a-change="acctFilter"><option value="all">All accounts</option>${accounts().map((a) => `<option value="${esc(a.id)}"${S.acctFilter === a.id ? ' selected' : ''}>${esc(acctLabel(a))}</option>`).join('')}</select></label></div>
+      <div class="grow"></div><label class="field" style="flex-direction:row;align-items:center;gap:8px">Account <select class="inp" style="height:40px" data-a-change="acctFilter"><option value="all">All accounts</option>${accounts().filter((a) => a.kind !== 'society' && a.kind !== 'gang').map((a) => `<option value="${esc(a.id)}"${S.acctFilter === a.id ? ' selected' : ''}>${esc(acctLabel(a))}</option>`).join('')}</select></label></div>
     <div class="row"><div class="stat"><div class="small faint">${MON[new Date().getMonth()]} in</div><div class="v num in">+ ${fmt(mIn)}</div></div><div class="stat"><div class="small faint">${MON[new Date().getMonth()]} out</div><div class="v num out">− ${fmt(mOut)}</div></div>
       <div class="stat"><div class="small faint">Fees this month</div><div class="v num">${fmt(fees)}</div></div><div class="stat"><div class="small faint">Showing</div><div class="v num">${tx.length} ${tx.length === 1 ? 'line' : 'lines'}</div></div></div>
     <section class="table"><div class="thead" style="${cols}"><span>When</span><span>Description</span><span>Category</span><span>Account</span><span style="text-align:right">Amount</span></div>
