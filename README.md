@@ -21,7 +21,8 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | **Savings** | Weekly interest (capped), a goal with a progress bar. |
 | **Shared accounts** | The owner sets deposit and withdraw rights per member. |
 | **Repeating transfers** | Daily or weekly; they run while the player is offline and pause after 3 failures. |
-| **Bills** | Open and paid bs_billing invoices, paid from the app. |
+| **Bills** | Our own: `/bill` sends one to someone near you (as yourself or for your job), `/bills` lists yours to pay, and a new bill pops up with Pay / Later. The app shows open, paid and sent bills (cancel your own). bs_billing invoices show too when it runs. |
+| **Bank creator** | `/bankcreator` (admins): place, move and delete ATMs and bank branches in game with a live preview. Saved in the database. |
 | **City books** | Read only, for the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
 
 ## Install
@@ -106,12 +107,28 @@ exports.blaze_banking:PayEmployee('ambulance', citizenid, 1200, { note = 'Overti
 exports.blaze_banking:AddPayStub({ citizenid = cid, gross = 1200, tax = 144, net = 1056, kind = 'paycheck', job = 'ambulance' })
 ```
 
-Client: `exports.blaze_banking:OpenSociety(job, tab)` (tab: `funds`, `payroll`, `cards`), `OpenCity()`, `IsOpen()`.
+Bills (server):
+
+```lua
+-- Bill a player (citizen ID). The money goes to account (a job / shared account or a citizen ID) when they pay.
+local id = exports.blaze_banking:CreateBill(issuerSource, payerCitizenId, 250, 'Tow from Route 68', 'mechanic', "Benny's")
+local open = exports.blaze_banking:GetOpenBills(citizenId)
+```
+
+Client: `exports.blaze_banking:SendBill()`, `OpenBills()`, `exports.blaze_banking:OpenSociety(job, tab)` (tab: `funds`, `payroll`, `cards`), `OpenCity()`, `IsOpen()`.
 The event `Renewed-Banking:client:openBankUI` still opens the bank.
+
+## Bank creator
+
+`/bankcreator` (ace group in `Config.creator.group`, `group.admin` by default) opens a menu with **ATMs** and
+**Bank branches**. Pick **Place**, aim where it goes and press **E**. Scroll rotates (Shift for 1° steps), PgUp / PgDn
+change the height, Backspace cancels. Each placed one can be teleported to, moved, edited or deleted. Placed ATMs use
+the models in `Config.creator.atmProps` (they must also be in `Config.atm.models`). Branches have a name, teller model,
+whether they open accounts, and a map blip. Branches in `config.lua` keep working.
 
 ## Config
 
-Everything is in `config.lua`: card fees and limits, department card categories, ATM fee, pay stub retention, payroll caps,
+Everything is in `config.lua`: bills, the bank creator, card fees and limits, department card categories, ATM fee, pay stub retention, payroll caps,
 savings rate and caps, repeating transfer limits, government jobs, and the bank branches.
 
 ## Credits

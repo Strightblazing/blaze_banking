@@ -7,7 +7,7 @@ ox_lib 'locale'
 name 'blaze_banking'
 author 'Blaze Scriptworks (fork of Renewed-Banking by uShifty)'
 description 'Blaze Banking: Renewed-Banking with a new app, cards and department cards, pay stubs, payroll, savings, bills and a city view'
-version '1.0.0'
+version '1.1.0'
 license 'CC-BY-NC-SA-4.0'
 repository 'Strightblazing/blaze_banking'
 
@@ -30,12 +30,16 @@ server_scripts {
     'server/cards.lua',    -- cards, ATM, department cards
     'server/paystubs.lua',
     'server/society.lua',  -- boss screen, payroll, bonuses, city view
-    'server/extras.lua',   -- savings, repeating transfers, bills
+    'server/extras.lua',   -- savings, repeating transfers
+    'server/bills.lua',    -- our own bills (/bill, /bills) + bs_billing
+    'server/locations.lua', -- ATMs and branches placed with /bankcreator
 }
 
 client_scripts {
     'client/framework.lua',
     'client/main.lua',
+    'client/bills.lua',
+    'client/creator.lua',
 }
 
 ui_page 'web/index.html'

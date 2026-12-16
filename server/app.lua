@@ -28,7 +28,7 @@ function Bank.getData(src)
         accounts = accounts, economy = Econ.summary(),
         features = {
             cards = Config.cards.enabled, stubs = Config.paystubs.enabled, savings = Config.savings.enabled,
-            recurring = Config.recurring.enabled, bills = Config.bills.enabled and GetResourceState('bs_billing') == 'started',
+            recurring = Config.recurring.enabled, bills = Config.bills.enabled ~= false and (Config.bills.own ~= false or GetResourceState('bs_billing') == 'started'),
             printStub = Config.paystubs.printItem and true or false, canCreate = s.canCreate == true,
         },
         categories = Config.cards.categories,
@@ -359,7 +359,7 @@ lib.callback.register('blaze_banking:server:open', function(src, kind, index)
     if not P or not Bank.ready then return end
     local s = { atm = kind == 'atm' }
     if kind == 'bank' then
-        local ped = Config.peds[tonumber(index) or 0]
+        local ped = Locations.branch(index) -- 'cfg:2', 'db:7' or a config index
         local coords = GetEntityCoords(GetPlayerPed(src))
         if ped and #(coords - ped.coords.xyz) < 8.0 then
             s.branchLabel = ped.label

@@ -88,7 +88,32 @@ Config = {
         minAmount = 1,
     },
 
-    bills = { enabled = true }, -- bs_billing invoices in the app (auto-detected)
+    ---------------------------------------------------------------------------
+    -- Bills: our own (/bill to send, /bills or the app to pay), plus bs_billing invoices if it runs.
+    ---------------------------------------------------------------------------
+    bills = {
+        enabled = true,
+        own = true,              -- our own bills (false = only bs_billing)
+        bsBilling = true,        -- also show and pay bs_billing invoices when it runs
+        command = 'bill',        -- send a bill to someone near you
+        payCommand = 'bills',    -- your open bills, pay from the bank
+        distance = 5.0,          -- how close the person you bill must be
+        maxAmount = 100000,
+        personal = true,         -- bill as yourself (money goes to your bank)
+        requireDuty = true,      -- billing for your job needs you on duty
+        jobs = nil,              -- nil = any job with a society account; or { mechanic = true, ambulance = true }
+    },
+
+    ---------------------------------------------------------------------------
+    -- In-game creator (/bankcreator, admins): place ATMs and bank branches. Saved in the database.
+    ---------------------------------------------------------------------------
+    creator = {
+        enabled = true,
+        command = 'bankcreator',
+        group = 'group.admin',   -- ace group allowed to use it
+        tellerModel = 'u_m_m_bankman',
+        atmProps = { 'prop_atm_01', 'prop_atm_02', 'prop_atm_03', 'prop_fleeca_atm' }, -- must also be in atm.models
+    },
 
     ---------------------------------------------------------------------------
     -- Blaze Economy (auto-detected). Transfer fee = its 'transfer' tax rate, paid to the city account.

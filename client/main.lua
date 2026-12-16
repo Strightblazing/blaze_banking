@@ -38,6 +38,8 @@ local function startOpen(kind, index)
     ClearPedTasks(cache.ped)
 end
 
+StartBankOpen = startOpen -- used by the creator's test button
+
 -- Renewed-Banking's event, kept for scripts that trigger it
 RegisterNetEvent('Renewed-Banking:client:openBankUI', function(data)
     startOpen(data and data.atm and 'atm' or 'bank', data and data.index)
@@ -128,49 +130,80 @@ end)
 ---------------------------------------------------------------------------
 local pedSpawned = false
 local blips, points = {}, {}
+BankPlaced = { atms = {}, branches = {} } -- from /bankcreator (server/locations.lua)
+
+local function addBlip(coords, label)
+    local blip = AddBlipForCoord(coords.x, coords.y, coords.z)
+    SetBlipSprite(blip, 108)
+    SetBlipDisplay(blip, 4)
+    SetBlipScale(blip, 0.8)
+    SetBlipColour(blip, 2)
+    SetBlipAsShortRange(blip, true)
+    BeginTextCommandSetBlipName('STRING')
+    AddTextComponentString(label or 'Bank')
+    EndTextCommandSetBlipName(blip)
+    blips[#blips + 1] = blip
+end
+
+--- A teller ped that opens the bank. id: 'cfg:1' (config.lua) or 'db:7' (placed)
+local function spawnBranch(id, b)
+    local coords = b.coords
+    local point = lib.points.new({ coords = coords.xyz, distance = 60, model = joaat(b.model or 'u_m_m_bankman'), heading = coords.w })
+    function point:onEnter()
+        lib.requestModel(self.model, 10000)
+        self.ped = CreatePed(0, self.model, coords.x, coords.y, coords.z - 1, self.heading, false, false)
+        SetModelAsNoLongerNeeded(self.model)
+        TaskStartScenarioInPlace(self.ped, 'PROP_HUMAN_STAND_IMPATIENT', 0, true)
+        FreezeEntityPosition(self.ped, true)
+        SetEntityInvincible(self.ped, true)
+        SetBlockingOfNonTemporaryEvents(self.ped, true)
+        exports.ox_target:addLocalEntity(self.ped, { {
+            name = 'blaze_banking_open', icon = 'fas fa-building-columns', label = b.createAccounts and 'Bank: accounts, cards, transfers' or locale('view_bank'),
+            distance = 3.0, onSelect = function() startOpen('bank', id) end,
+        } })
+    end
+    function point:onExit()
+        if self.ped and DoesEntityExist(self.ped) then
+            exports.ox_target:removeLocalEntity(self.ped, 'blaze_banking_open')
+            DeletePed(self.ped)
+        end
+        self.ped = nil
+    end
+    points[#points + 1] = point
+    if b.blip ~= false then addBlip(coords, b.label) end
+end
+
+--- A placed ATM prop (its model is in Config.atm.models, so "Use ATM" works on it like any map ATM)
+local function spawnAtm(a)
+    local coords = vector3(a.x, a.y, a.z)
+    local point = lib.points.new({ coords = coords, distance = 80, model = joaat(a.model) })
+    function point:onEnter()
+        lib.requestModel(self.model, 10000)
+        self.obj = CreateObjectNoOffset(self.model, a.x, a.y, a.z, false, false, false)
+        SetEntityHeading(self.obj, a.h + 0.0)
+        FreezeEntityPosition(self.obj, true)
+        SetModelAsNoLongerNeeded(self.model)
+    end
+    function point:onExit()
+        if self.obj and DoesEntityExist(self.obj) then DeleteEntity(self.obj) end
+        self.obj = nil
+    end
+    points[#points + 1] = point
+end
 
 function InitBanking()
+    BankPlaced = lib.callback.await('blaze_banking:server:locations', false) or BankPlaced
     CreatePeds()
     SendNUIMessage({ action = 'locale', data = { currency = Config.currency, bankName = Config.bankName } })
 end
 
 function CreatePeds()
     if pedSpawned then return end
-    for k, cfg in ipairs(Config.peds) do
-        local coords = cfg.coords
-        local point = lib.points.new({ coords = coords.xyz, distance = 60, model = joaat(cfg.model), heading = coords.w })
-        function point:onEnter()
-            lib.requestModel(self.model, 10000)
-            self.ped = CreatePed(0, self.model, coords.x, coords.y, coords.z - 1, self.heading, false, false)
-            SetModelAsNoLongerNeeded(self.model)
-            TaskStartScenarioInPlace(self.ped, 'PROP_HUMAN_STAND_IMPATIENT', 0, true)
-            FreezeEntityPosition(self.ped, true)
-            SetEntityInvincible(self.ped, true)
-            SetBlockingOfNonTemporaryEvents(self.ped, true)
-            exports.ox_target:addLocalEntity(self.ped, { {
-                name = 'blaze_banking_open', icon = 'fas fa-building-columns', label = cfg.createAccounts and 'Bank: accounts, cards, transfers' or locale('view_bank'),
-                distance = 3.0, onSelect = function() startOpen('bank', k) end,
-            } })
-        end
-        function point:onExit()
-            if self.ped and DoesEntityExist(self.ped) then
-                exports.ox_target:removeLocalEntity(self.ped, 'blaze_banking_open')
-                DeletePed(self.ped)
-            end
-            self.ped = nil
-        end
-        points[#points + 1] = point
-        local blip = AddBlipForCoord(coords.x, coords.y, coords.z)
-        SetBlipSprite(blip, 108)
-        SetBlipDisplay(blip, 4)
-        SetBlipScale(blip, 0.8)
-        SetBlipColour(blip, 2)
-        SetBlipAsShortRange(blip, true)
-        BeginTextCommandSetBlipName('STRING')
-        AddTextComponentString(cfg.label or 'Bank')
-        EndTextCommandSetBlipName(blip)
-        blips[#blips + 1] = blip
+    for k, cfg in ipairs(Config.peds) do spawnBranch('cfg:' .. k, cfg) end
+    for _, b in ipairs(BankPlaced.branches or {}) do
+        spawnBranch(b.id, { model = b.model, coords = vector4(b.x, b.y, b.z, b.h), label = b.label, createAccounts = b.createAccounts, blip = b.blip })
     end
+    for _, a in ipairs(BankPlaced.atms or {}) do spawnAtm(a) end
     pedSpawned = true
 end
 
@@ -178,11 +211,21 @@ function DeletePeds()
     if not pedSpawned then return end
     for _, p in ipairs(points) do
         if p.ped and DoesEntityExist(p.ped) then DeletePed(p.ped) end
+        if p.obj and DoesEntityExist(p.obj) then DeleteEntity(p.obj) end
         p:remove()
     end
     for _, b in ipairs(blips) do RemoveBlip(b) end
     points, blips, pedSpawned = {}, {}, false
 end
+
+-- placed locations changed (creator saved or deleted something)
+RegisterNetEvent('blaze_banking:client:locations', function(d)
+    BankPlaced = d or { atms = {}, branches = {} }
+    if pedSpawned then
+        DeletePeds()
+        CreatePeds()
+    end
+end)
 
 CreateThread(function()
     exports.ox_target:addModel(Config.atm.models, { {

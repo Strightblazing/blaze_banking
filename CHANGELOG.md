@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (2026-12-16)
+
+- **Bank creator** (`/bankcreator`, admins): place, move, edit and delete ATMs and bank branches in game with ox_lib menus.
+  A see-through preview follows where you aim; scroll rotates (Shift for fine steps), PgUp / PgDn change the height,
+  E places, Backspace cancels. Saved in the database and shown to everyone at once. Branches from config.lua still work.
+- **Our own bills:** `/bill` sends a bill to someone near you, as yourself or for your job (on duty), and `/bills` lists
+  yours to pay. A new bill pops up with Pay / Later. The app's Bills tab pays them and lists the bills you sent, with Cancel
+  (sender or a boss). bs_billing invoices still show when it runs. `CreateBill` and `GetOpenBills` exports.
+- Society screen: Transactions tab; tables and forms fit smaller screens.
+
 ## 1.0.0 (2026-12-16)
 
 First version, forked from Renewed-Banking.

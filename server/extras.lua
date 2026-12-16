@@ -1,5 +1,5 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
--- Savings interest, repeating transfers, bs_billing bills.
+-- Savings interest and repeating transfers (bills are in server/bills.lua).
 local money = Bank.money
 local WEEK = 7 * 86400
 
@@ -190,43 +190,3 @@ table.insert(DataHooks, function(_, d, ctx)
     end
     d.recurring = list
 end)
-
----------------------------------------------------------------------------
--- Bills (bs_billing)
----------------------------------------------------------------------------
-local function billsOn() return Config.bills.enabled and GetResourceState('bs_billing') == 'started' end
-
-local function ts(v)
-    if type(v) == 'number' then return v > 1e11 and math.floor(v / 1000) or v end
-    if type(v) == 'string' then
-        local y, mo, dd, h, mi, s = v:match('(%d+)-(%d+)-(%d+)[ T](%d+):(%d+):(%d+)')
-        if y then return os.time({ year = y, month = mo, day = dd, hour = h, min = mi, sec = s }) end
-    end
-end
-
-local function billView(b)
-    return { id = b.id, amount = tonumber(b.amount) or 0, reason = b.reason, status = b.status,
-        from = b.issuer_name_snapshot or b.issuerName or b.issuer_name or 'Unknown', job = b.issuer_job or b.issuerJob,
-        created = ts(b.created_at or b.createdAt), paid = ts(b.paid_at or b.paidAt) }
-end
-
-table.insert(DataHooks, function(src, d, ctx)
-    if not billsOn() or ctx.session.atm then return end
-    local open = exports.bs_billing:GetOutstandingBillsBySource(src) or {}
-    local hist = exports.bs_billing:GetBillHistoryBySource(src, 15, 0) or {}
-    local list, paid = {}, {}
-    for _, b in ipairs(open.data or {}) do list[#list + 1] = billView(b) end
-    for _, b in ipairs(hist.data or {}) do if b.status == 'paid' then paid[#paid + 1] = billView(b) end end
-    d.bills = { open = list, paid = paid }
-end)
-
-Actions.payBill = function(src, data)
-    if not billsOn() then return false, 'Bills are not available.' end
-    local res = exports.bs_billing:PayBill(src, tonumber(data.id)) or {}
-    if not res.success then return false, tostring(res.error or 'Could not pay the bill.') end
-    local cid, P = Bank.cidOf(src)
-    local b = res.data or {}
-    Bank.transaction(cid, ('Bill · %s'):format(b.issuer_name_snapshot or 'Invoice'), tonumber(b.amount) or 0, ('Invoice #%s · %s'):format(data.id, b.reason or ''),
-        GetCharacterName(P), b.issuer_name_snapshot or 'Business', 'withdraw', nil, 'bill')
-    return true, 'Bill paid.'
-end
