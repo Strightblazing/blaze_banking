@@ -70,6 +70,12 @@ qbx_core's `sendPaycheck` (in `qbx_core/config/server.lua`) decides who pays:
   Blaze Banking runs, writes the pay stub.
 - **Without it:** use `exports.blaze_banking:PayPaycheck(player, payment)`. It pays the bank and writes the stub.
 
+**Collect at the bank:** each job's boss picks how automatic paychecks arrive: **Direct deposit** (straight into the
+bank) or **Collect at the bank** (they wait at any bank branch). Players see "Paychecks waiting" at the top of the bank
+app at a branch (not at an ATM) and pick **Deposit to checking** or **Take as cash**. Waiting paychecks never expire.
+Bosses set it in Blaze Boss Menu > Funds > Paychecks or on the society screen. Payroll runs and bonuses always go to the
+bank. `Config.paychecks` sets the default for jobs whose boss hasn't picked, and `collect = false` turns the option off.
+
 ## Blaze Economy
 
 Optional. When [Blaze Economy](https://github.com/Strightblazing/blaze_economy) runs:
@@ -83,7 +89,8 @@ Optional. When [Blaze Economy](https://github.com/Strightblazing/blaze_economy) 
 ## Boss menu
 
 With [blaze_bossmenu](https://github.com/Strightblazing/blaze_bossmenu), bonuses get income tax and a pay stub, and
-Funds has **Payroll**, **Department cards** and **Account access by rank**. Bosses can also use `/society`.
+Funds has **Payroll**, **Department cards**, **Account access by rank** and **Paychecks** (direct deposit or collect
+at the bank). Bosses can also use `/society`.
 
 ## For other scripts
 
@@ -111,8 +118,14 @@ local has = exports.blaze_banking:HasDeptCard(source, 'fuel', amount)
 exports.blaze_banking:PayBonus(bossSource, 'ambulance', citizenid, 500, 'Great work')
 exports.blaze_banking:PayEmployee('ambulance', citizenid, 1200, { note = 'Overtime' })
 
--- Write a stub yourself
+-- Write a stub yourself (held = true: the money waits at the bank, so no history line yet)
 exports.blaze_banking:AddPayStub({ citizenid = cid, gross = 1200, tax = 144, net = 1056, kind = 'paycheck', job = 'ambulance' })
+
+-- Paychecks the job's way: deposits, or holds it at the bank. Returns true when held. (Blaze Economy uses this.)
+local held = exports.blaze_banking:DepositPaycheck(player, net)
+local mode = exports.blaze_banking:GetPaycheckMode('ambulance')          -- 'deposit' | 'collect'
+local ok, msg = exports.blaze_banking:SetPaycheckMode(bossSource, 'ambulance', 'collect') -- checks they're a boss
+local w = exports.blaze_banking:GetWaitingPay(citizenid)                 -- { count, total, oldest }
 ```
 
 Bills (server):

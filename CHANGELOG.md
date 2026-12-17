@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+- **Collect paychecks at the bank:** each job's boss picks how automatic paychecks arrive, **Direct deposit** (as
+  before) or **Collect at the bank**. Collected paychecks wait at any bank branch: the bank app shows "Paychecks
+  waiting" with **Deposit to checking** or **Take as cash**. They never expire. Bosses set it on the society screen
+  (Funds) or in Blaze Boss Menu > Funds > Paychecks. Payroll runs and bonuses always go to the bank.
+- `Config.paychecks`: `collect` (false turns the option off), `default` and per-job `jobs` defaults.
+- New server exports `DepositPaycheck`, `GetPaycheckMode`, `SetPaycheckMode`, `GetWaitingPay`.
+- With pay stubs off, players are still told when a paycheck arrives.
+- The database changes (a `paycheck_mode` column and the `blaze_bank_held_pay` table) are made on start.
+
 ## 1.3.3 (2026-12-16)
 
 - Society and gang transactions show only on the society screen's Transactions tab, no longer in your personal Overview

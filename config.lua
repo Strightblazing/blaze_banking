@@ -56,6 +56,18 @@ Config = {
     },
 
     ---------------------------------------------------------------------------
+    -- Collect paychecks at the bank. Per job, the boss picks (Blaze Boss Menu > Funds, or the society screen):
+    --   'deposit' : automatic paychecks go straight into the bank
+    --   'collect' : they wait at any bank branch until the player collects them, as cash or into checking
+    -- Only automatic paychecks: payroll runs and bonuses always go to the bank. Waiting paychecks never expire.
+    ---------------------------------------------------------------------------
+    paychecks = {
+        collect = true,       -- false: the option is hidden and every paycheck is deposited
+        default = 'deposit',  -- for jobs whose boss hasn't picked yet
+        jobs = {},            -- per-job default until a boss picks, e.g. { police = 'collect' }
+    },
+
+    ---------------------------------------------------------------------------
     -- Society: bosses manage funds, payroll and department cards from the boss menu (blaze_bossmenu)
     -- or /society. Boss = blaze_bossmenu manager when it runs, else a grade with isboss or bankAuth.
     ---------------------------------------------------------------------------

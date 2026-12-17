@@ -6,8 +6,15 @@ local money = Bank.money
 
 --- Record a stub and the matching line in the employee's history.
 --- s: citizenid, gross, tax, net, kind ('paycheck'|'payroll'|'bonus'), job, jobLabel, gradeLabel, paidFrom, issuedBy, note, hours, period, name
+---    held = true: the paycheck waits at the bank (server/collect.lua), so no bank history line until it's collected
 function Stubs.add(s)
-    if not P.enabled or not s or not s.citizenid then return end
+    if not s or not s.citizenid then return end
+    if not P.enabled then -- no stubs: still tell the player (paid in, or waiting at the bank)
+        local Player = GetPlayerObjectFromID(s.citizenid)
+        if Player then TriggerClientEvent('blaze_banking:client:payStub', GetSource(Player), { kind = s.kind or 'paycheck', net = math.floor(tonumber(s.net) or 0),
+            gross = math.floor(tonumber(s.gross) or 0), tax = math.floor(tonumber(s.tax) or 0), job = s.jobLabel, held = s.held == true, noStub = true }) end
+        return
+    end
     local gross, tax = math.floor(tonumber(s.gross) or 0), math.floor(tonumber(s.tax) or 0)
     local net = math.floor(tonumber(s.net) or (gross - tax))
     local id = MySQL.insert.await([[INSERT INTO blaze_bank_paystubs (citizenid, name, job, job_label, grade_label, kind, gross, tax, net, paid_from, issued_by, note, hours, period, created_at)
@@ -15,10 +22,10 @@ function Stubs.add(s)
         s.citizenid, s.name, s.job, s.jobLabel, s.gradeLabel, s.kind or 'paycheck', gross, tax, net, s.paidFrom, s.issuedBy,
         s.note and Bank.clean(s.note):sub(1, 160) or nil, s.hours, s.period, os.time() })
     local title = ({ paycheck = 'Paycheck', payroll = 'Payroll', bonus = 'Bonus' })[s.kind or 'paycheck'] or 'Pay'
-    Bank.transaction(s.citizenid, title, net, ('%s · stub #%s%s'):format(s.jobLabel or s.job or 'Employer', id or '?', tax > 0 and (' · ' .. money(tax) .. ' tax') or ''),
-        s.jobLabel or s.job or 'Employer', s.name or s.citizenid, 'deposit', nil, s.kind == 'bonus' and 'bonus' or 'paycheck')
+    if not s.held then Bank.transaction(s.citizenid, title, net, ('%s · stub #%s%s'):format(s.jobLabel or s.job or 'Employer', id or '?', tax > 0 and (' · ' .. money(tax) .. ' tax') or ''),
+        s.jobLabel or s.job or 'Employer', s.name or s.citizenid, 'deposit', nil, s.kind == 'bonus' and 'bonus' or 'paycheck') end
     local Player = GetPlayerObjectFromID(s.citizenid)
-    if Player then TriggerClientEvent('blaze_banking:client:payStub', GetSource(Player), { id = id, kind = s.kind or 'paycheck', net = net, gross = gross, tax = tax, job = s.jobLabel }) end
+    if Player then TriggerClientEvent('blaze_banking:client:payStub', GetSource(Player), { id = id, kind = s.kind or 'paycheck', net = net, gross = gross, tax = tax, job = s.jobLabel, held = s.held == true }) end
     return id
 end
 exports('AddPayStub', Stubs.add)
@@ -28,9 +35,9 @@ exports('AddPayStub', Stubs.add)
 exports('PayPaycheck', function(player, payment)
     payment = math.floor(tonumber(payment) or 0)
     if payment <= 0 or not player then return end
-    player.Functions.AddMoney('bank', payment, 'paycheck')
     local job = player.PlayerData.job or {}
-    Stubs.add({ citizenid = player.PlayerData.citizenid, name = GetCharacterName(player), gross = payment, tax = 0, net = payment, kind = 'paycheck',
+    local held = Collect.pay(player, payment, job.name, job.label) -- deposit, or wait at the bank (Config.paychecks)
+    Stubs.add({ held = held, citizenid = player.PlayerData.citizenid, name = GetCharacterName(player), gross = payment, tax = 0, net = payment, kind = 'paycheck',
         job = job.name, jobLabel = job.label, gradeLabel = job.grade and job.grade.name, paidFrom = job.name,
         issuedBy = 'Automatic', period = ('Every %d min on duty'):format(math.floor(Econ.interval())) })
 end)

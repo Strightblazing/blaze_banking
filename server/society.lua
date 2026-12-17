@@ -134,6 +134,7 @@ function Society.data(src, job)
         categories = Config.cards.categories, cardsOn = Config.cards.enabled, payrollOn = PR.enabled, maxBonus = PR.maxBonus, maxPay = PR.maxPerPerson,
         defaultCardLimit = Config.cards.deptDefaultLimit, maxCardLimit = Config.cards.deptMaxLimit,
         incomeRate = PR.tax and Econ.rate('income') or 0, economyOn = Econ.on(),
+        collectOn = Collect.enabled(), paycheckMode = Collect.mode(job), paycheckWaiting = Collect.enabled() and Collect.jobWaiting(job) or nil,
     }
 end
 

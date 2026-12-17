@@ -199,6 +199,17 @@ function header() {
 }
 
 /* ---- overview ---- */
+/* paychecks waiting at the bank (server/collect.lua): collect at a branch */
+function heldBanner() {
+  const h = D().heldPay;
+  if (!h || !h.count) return '';
+  return `<section class="hero green" style="flex-direction:row;align-items:center;gap:20px;padding:20px 24px">
+    <div class="grow"><div class="s13" style="color:#9FE6C8">Paychecks waiting for you</div>
+      <div class="num" style="font-size:30px;font-weight:600;margin-top:4px">${fmt(h.total)}</div>
+      <div class="small faint">${h.count === 1 ? '1 paycheck' : h.count + ' paychecks'}${h.oldest ? ' · oldest ' + when(h.oldest) : ''}</div></div>
+    <button class="btn pri" data-a="collectPay" data-v="bank">Deposit to checking</button><button class="btn" data-a="collectPay" data-v="cash">Take as cash</button></section>`;
+}
+
 function vOverview() {
   const d = D(), acc = accById(S.acct) || personal();
   const others = accounts().filter((a) => a.id !== acc.id);
@@ -218,7 +229,7 @@ function vOverview() {
   const sv = savingsAcc();
   if (sv) up.push({ t: 'Savings interest', s: `Pays ${inDays(sv.nextInterest)}`, a: '+ ' + fmt(sv.interestEstimate) });
   const cardTxt = (d.cards || []).find((c) => c.account === acc.id && c.kind === 'personal' && c.holderIsMe);
-  return `<div class="stack">
+  return `<div class="stack">${heldBanner()}
   <div class="row">
     <section class="hero" style="flex:2"><div class="between" style="align-items:flex-start"><div>
       <div class="s13" style="color:#D9B9A4">${esc(acctLabel(acc))} · ${esc(acc.number || '')}</div>
@@ -601,6 +612,9 @@ function renderSociety() {
     <div class="row"><div class="stat"><div class="small faint">In this week</div><div class="v num in">+ ${fmt(s.weekIn)}</div></div><div class="stat"><div class="small faint">Out this week</div><div class="v num out">− ${fmt(s.weekOut)}</div></div>
       <div class="stat${s.balance < s.lowWarn ? ' warn' : ''}"><div class="small faint">Weeks left at this pace</div><div class="v num">${s.runwayWeeks != null ? s.runwayWeeks : 'Growing'}</div></div>
       <div style="display:flex;flex-direction:column;gap:8px;justify-content:center"><button class="btn pri" data-a="deposit" data-v="${esc(s.job)}">Deposit</button><button class="btn" data-a="withdraw" data-v="${esc(s.job)}">Withdraw</button></div></div>
+    ${s.collectOn ? `<section class="card between" style="gap:20px;padding:18px 24px"><div class="grow"><h2 style="margin-bottom:4px">Paychecks</h2>
+      <div class="small faint">${s.paycheckMode === 'collect' ? 'Automatic paychecks wait at any bank branch until staff collect them, as cash or into checking.' : 'Automatic paychecks go straight into staff bank accounts.'} Payroll runs and bonuses always go to the bank.${s.paycheckWaiting && s.paycheckWaiting.total > 0 ? ` <span class="in">${fmt(s.paycheckWaiting.total)} waiting for ${s.paycheckWaiting.people} ${s.paycheckWaiting.people === 1 ? 'person' : 'people'}.</span>` : ''}</div></div>
+      <div class="gap10" style="flex-shrink:0"><button class="chip soft${s.paycheckMode !== 'collect' ? ' on' : ''}" data-a="payCollect" data-v="deposit">Direct deposit</button><button class="chip soft${s.paycheckMode === 'collect' ? ' on' : ''}" data-a="payCollect" data-v="collect">Collect at the bank</button></div></section>` : ''}
     <div class="row" style="align-items:flex-start">
       <section class="card" style="flex:1.25;min-width:0"><h2 style="margin-bottom:6px">Who can touch the money</h2><div class="small faint" style="margin-bottom:10px">Withdraw per day: 0 = no, -1 = no limit. Boss grades always have full access.</div>
         <div class="thead" style="${cols};padding:0 0 8px;border:0"><span>Rank</span><span>View</span><span>Deposit</span><span>Withdraw/day</span><span></span></div>
@@ -802,6 +816,8 @@ const H = {
   socTab: (el) => { S.socTab = el.dataset.v; render(); },
   sfilter: (el) => { S.sfilter = el.dataset.v; render(); },
   payMode: (el) => { S.payMode = el.dataset.v; render(); },
+  payCollect: (el) => { if (el.dataset.v !== S.soc.paycheckMode) socAct('paycheckMode', { mode: el.dataset.v }); },
+  collectPay: (el) => act('collectPay', { to: el.dataset.v }),
   payToggle: (el) => { const l = S.payroll[el.dataset.v]; l.on = !l.on; render(); },
   saveGrade: (el) => { const g = el.dataset.v; const q = (k) => root.querySelector(`[data-g="${g}"][data-k="${k}"]`); socAct('setAccess', { grade: +g, view: q('view').checked, deposit: q('deposit').checked, withdrawDaily: +q('withdrawDaily').value }); },
   runPayroll: () => {
@@ -925,7 +941,8 @@ const Mock = {
     return {
       bankName: 'Blaze Banking', currency: 'USD', branch: 'Fleeca · Legion Square',
       player: { cid: 'ABC12345', name: 'Alex Rivera', job: 'Los Santos EMS', grade: 'Captain', cash: 1284 },
-      features: { cards: true, stubs: true, savings: true, recurring: true, bills: true, printStub: true, canCreate: true },
+      features: { cards: true, stubs: true, savings: true, recurring: true, bills: true, printStub: true, canCreate: true, collect: true },
+      heldPay: { count: 3, total: 3168, oldest: now - 26 * 60 },
       economy: { on: true, transferRate: 1, transferCap: 5000, incomeRate: 12, cardFee: 150, atmFee: 2 }, cardFee: 150,
       categories: { fuel: 'Fuel', pharmacy: 'Pharmacy', hardware: 'Hardware', food: 'Food', mechanic: 'Mechanic', any: 'Anything legal' },
       savings: { rate: 1.5, maxBalance: 250000, maxInterest: 5000 }, government: true, bossOf: [{ job: 'ambulance', label: 'Los Santos EMS' }],
@@ -963,7 +980,7 @@ const Mock = {
       grades: [{ level: 0, name: 'Trainee', view: true, deposit: false, withdrawDaily: 0 }, { level: 1, name: 'EMT', view: true, deposit: true, withdrawDaily: 0 }, { level: 2, name: 'Paramedic', view: true, deposit: true, withdrawDaily: 0 }, { level: 3, name: 'Captain', view: true, deposit: true, withdrawDaily: 5000 }, { level: 4, name: 'Chief', isboss: true }],
       staff: [{ cid: 'ABC12345', name: 'Alex Rivera', gradeLabel: 'Chief', hours: 18, rate: 120, online: true, onduty: true, isMe: true }, { cid: 'QRS55555', name: 'Mara Quinn', gradeLabel: 'Paramedic', hours: 21, rate: 64, online: false }, { cid: 'JKL22222', name: 'Jordan Lee', gradeLabel: 'EMT', hours: 9.5, rate: 54, online: true, onduty: true }, { cid: 'SAM33333', name: 'Sam Okafor', gradeLabel: 'Trainee', hours: 3, rate: 30, online: true }],
       cards: [{ id: 'AMBU-D-0917', holder: 'Alex Rivera', purpose: 'Fuel + supplies', limit: 2500, spent: 1340, status: 'active', allowed: { fuel: true, pharmacy: true }, issuedBy: 'Dr. A. Reyes' }, { id: 'AMBU-D-0922', holder: 'Mara Quinn', purpose: 'Fuel', limit: 500, spent: 480, status: 'active', allowed: { fuel: true }, issuedBy: 'Alex Rivera' }, { id: 'AMBU-D-0901', holder: 'Casey Ward', limit: 500, spent: 0, status: 'cancelled', allowed: { fuel: true } }],
-      billsOn: true, bills: Mock.data().bills.business[0], history: [{ title: 'Withdrawal · Supplies run', message: 'Supplies run (Boss menu)', amount: 1, type: 'withdraw', time: now - 600, by: 'Alex Rivera', byRank: 'Captain', source: 'Boss menu', issuer: 'Los Santos EMS', receiver: 'Boss menu', id: 'TX-88213' }, { title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d, by: 'Alex Rivera', byRank: 'Captain', issuer: 'Los Santos EMS', receiver: 'Mara Quinn', id: 'TX-88190' }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
+      billsOn: true, bills: Mock.data().bills.business[0], collectOn: true, paycheckMode: 'collect', paycheckWaiting: { people: 3, total: 5412 }, history: [{ title: 'Withdrawal · Supplies run', message: 'Supplies run (Boss menu)', amount: 1, type: 'withdraw', time: now - 600, by: 'Alex Rivera', byRank: 'Captain', source: 'Boss menu', issuer: 'Los Santos EMS', receiver: 'Boss menu', id: 'TX-88213' }, { title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d, by: 'Alex Rivera', byRank: 'Captain', issuer: 'Los Santos EMS', receiver: 'Mara Quinn', id: 'TX-88190' }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
   },
   atm() { return { requireCard: true, cards: [{ id: 'BLZ-C-4821', kind: 'personal', name: 'Blaze Banking Debit ·· 4821', holder: 'Alex Rivera', account: 'Personal checking' }, { id: 'AMBU-D-0917', kind: 'dept', name: 'Los Santos EMS ·· 0917', holder: 'Alex Rivera', account: 'Los Santos EMS', blocked: "Department cards can't take cash." }] }; },
 };
