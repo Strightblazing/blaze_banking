@@ -10,6 +10,20 @@ local cache = {}  -- [id] = row
 
 local function inv() return GetResourceState('ox_inventory') == 'started' end
 
+--- Cards need their item. Without it nobody could hold a card, so ATMs open the player's own account instead.
+function Cards.on() return C.enabled ~= false and ItemExists(C.personalItem) end
+function Cards.deptOn() return C.enabled ~= false and ItemExists(C.deptItem) end
+
+CreateThread(function()
+    if C.enabled == false then return end
+    Wait(15000) -- ox_inventory may start after us
+    if not Cards.on() then
+        print(('^3[blaze_banking]^7 Bank cards are off: the item "%s" isn\'t in ox_inventory (README > Install). ATMs work without a card.'):format(C.personalItem))
+    elseif not Cards.deptOn() then
+        print(('^3[blaze_banking]^7 Department cards are off: the item "%s" isn\'t in ox_inventory (README > Install).'):format(C.deptItem))
+    end
+end)
+
 local function hashPin(id, pin)
     return tostring(joaat(('blz:%s:%s'):format(id, pin)))
 end
@@ -103,7 +117,7 @@ local function carried(src)
     local out = {}
     if not inv() then return out end
     for _, item in ipairs({ C.personalItem, C.deptItem }) do
-        local slots = exports.ox_inventory:Search(src, 'slots', item) or {}
+        local slots = ItemExists(item) and exports.ox_inventory:Search(src, 'slots', item) or {}
         for _, s in pairs(slots) do
             if s.metadata and s.metadata.cardId then out[s.metadata.cardId] = s.slot end
         end
@@ -177,7 +191,7 @@ lib.callback.register('blaze_banking:server:atmCards', function(src)
                 holder = r.holder_name, account = accountLabel(r.account), blocked = why }
         end
     end
-    return { cards = list, requireCard = C.enabled and C.requireCardAtAtm }
+    return { cards = list, requireCard = Cards.on() and C.requireCardAtAtm }
 end)
 
 --- Enter the PIN. Opens the ATM session on the card's account.
@@ -345,7 +359,7 @@ local function view(src, r, cid)
 end
 
 table.insert(DataHooks, function(src, d, ctx)
-    if not C.enabled or ctx.session.atm then return end
+    if not Cards.on() or ctx.session.atm then return end
     local mine = {}
     local ids = {}
     for _, a in ipairs(d.accounts) do
@@ -370,7 +384,7 @@ local function manageable(src, id)
 end
 
 Actions.orderCard = function(src, data)
-    if not C.enabled then return false, 'Cards are turned off.' end
+    if not Cards.on() then return false, 'Cards are turned off.' end
     local s = Sessions[src] or {}
     if s.atm then return false, 'Order cards at a bank branch.' end
     local cid, P = Bank.cidOf(src)

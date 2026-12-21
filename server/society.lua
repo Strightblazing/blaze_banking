@@ -131,7 +131,7 @@ function Society.data(src, job)
         job = job, label = acc.name, balance = acc.amount, weekIn = inn, weekOut = out, lowWarn = Config.society.lowBalanceWarn,
         runwayWeeks = weekly > 0 and math.floor(acc.amount / weekly) or nil,
         grades = grades, staff = staff, payrollSince = since, cards = cards, history = history,
-        categories = Config.cards.categories, cardsOn = Config.cards.enabled, payrollOn = PR.enabled, maxBonus = PR.maxBonus, maxPay = PR.maxPerPerson,
+        categories = Config.cards.categories, cardsOn = Cards.deptOn(), payrollOn = PR.enabled, maxBonus = PR.maxBonus, maxPay = PR.maxPerPerson,
         defaultCardLimit = Config.cards.deptDefaultLimit, maxCardLimit = Config.cards.deptMaxLimit,
         incomeRate = PR.tax and Econ.rate('income') or 0, economyOn = Econ.on(),
         collectOn = Collect.enabled(), paycheckMode = Collect.mode(job), paycheckWaiting = Collect.enabled() and Collect.jobWaiting(job) or nil,
@@ -209,7 +209,7 @@ SA.bonus = function(src, job, d)
 end
 
 SA.issueCard = function(src, job, d)
-    if not Config.cards.enabled then return false, 'Cards are turned off.' end
+    if not Cards.deptOn() then return false, 'Department cards are turned off.' end
     local cid, name = cidName(src)
     local member
     for _, m in ipairs(GetOnlineMembers(job)) do if m.cid == d.cid then member = m end end

@@ -5,7 +5,7 @@ Wallet = {}
 local W = Config.wallet or {}
 local ITEM = W.item or 'blaze_wallet'
 
-local function on() return W.enabled ~= false and GetResourceState('ox_inventory') == 'started' end
+local function on() return W.enabled ~= false and ItemExists(ITEM) end
 
 CreateThread(function()
     if W.enabled == false then return end

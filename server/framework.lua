@@ -57,6 +57,14 @@ if Framework == 'qbx' then
     AddEventHandler('qbx_core:server:onGangUpdate', function() Gangs = exports.qbx_core:GetGangs() end)
 end
 
+--- Is this item registered in ox_inventory? (false when ox_inventory isn't running or the item was never added)
+--- Cards, the wallet and printed stubs are optional: each turns itself off when its item is missing.
+function ItemExists(name)
+    if not name or GetResourceState('ox_inventory') ~= 'started' then return false end
+    local ok, item = pcall(function() return exports.ox_inventory:Items(name) end)
+    return ok and item ~= nil and item ~= false
+end
+
 function GetSocietyLabel(society)
     if Framework == 'qb' then
         return Jobs[society] and Jobs[society].label or QBCore.Shared.Gangs[society] and QBCore.Shared.Gangs[society].label or society

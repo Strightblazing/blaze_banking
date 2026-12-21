@@ -2,6 +2,10 @@
 
 ## 1.4.0 (unreleased)
 
+- **Only the basics are required:** a framework, ox_lib, oxmysql and ox_target. ox_inventory and the items are optional.
+  Without the bank card item, ATMs open your own account instead of refusing everyone, and the console says why. The
+  wallet, department cards and printed stubs each turn off when their item is missing.
+- The department card and pay stub images now come with the script (`install/`).
 - **Collect paychecks at the bank:** each job's boss picks how automatic paychecks arrive, **Direct deposit** (as
   before) or **Collect at the bank**. Collected paychecks wait at any bank branch: the bank app shows "Paychecks
   waiting" with **Deposit to checking** or **Take as cash**. They never expire. Bosses set it on the society screen

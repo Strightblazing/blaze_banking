@@ -26,12 +26,31 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | **Bank creator** | `/bankcreator` (admins): place, move and delete ATMs and bank branches in game with a live preview. Saved in the database. |
 | **City books** | Read only, for the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
 
+## Requirements
+
+| Needed | |
+|---|---|
+| A framework | Qbox (qbx_core). QBCore and ESX are detected too, but Qbox is what this is built for. |
+| [ox_lib](https://github.com/overextended/ox_lib) | menus, notifications |
+| [oxmysql](https://github.com/overextended/oxmysql) | database (tables are created on start) |
+| [ox_target](https://github.com/overextended/ox_target) | ATMs and tellers |
+
+That's all. Everything else is optional and found on its own:
+
+| Optional | Adds | Without it |
+|---|---|---|
+| [ox_inventory](https://github.com/overextended/ox_inventory) + the items below | Bank and department cards, the wallet, printed pay stubs | ATMs open your own account with no card or PIN. Each item you leave out only turns off its own feature. |
+| Blaze Economy | Taxes, fees that follow the economy | Prices from `config.lua`, no tax |
+| Blaze Boss Menu | Banking pages in the boss menu | `/society` |
+| Blaze Medical, Blaze Fuel | Billing and department cards there | Nothing missing in the bank |
+
 ## Install
 
 1. Stop Renewed-Banking: move its folder out of the resources that start (for example into `[disabled]`). Blaze Banking
    tells you in the console if both run.
-2. Put `blaze_banking` in your resources and `ensure blaze_banking` after `ox_lib`, `oxmysql`, `ox_target` and `ox_inventory`.
-3. Add the items to `ox_inventory/data/items.lua`:
+2. Put `blaze_banking` in your resources and `ensure blaze_banking` after your framework, `ox_lib`, `oxmysql`, `ox_target` and (if you use it)
+   `ox_inventory`.
+3. Optional, for cards, the wallet and printed stubs: add the items to `ox_inventory/data/items.lua`:
 
 ```lua
 	['blaze_bankcard'] = {
@@ -42,7 +61,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 	['blaze_deptcard'] = {
 		label = 'Department card', weight = 10, stack = false, close = true,
 		description = 'A department-issue card that charges the department account.',
-		client = { image = 'bankidcard.png' },
+		client = { image = 'blaze_deptcard.png' },
 	},
 	['blaze_wallet'] = {
 		label = 'Wallet', weight = 100, stack = false, close = false, consume = 0,
@@ -52,11 +71,11 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 	['blaze_paystub'] = {
 		label = 'Pay stub', weight = 2, stack = false, close = true,
 		description = 'A printed pay stub.',
-		client = { image = 'g_atm_receipt.png' },
+		client = { image = 'blaze_paystub.png' },
 	},
 ```
 
-Copy `install/blaze_wallet.png` into `ox_inventory/web/images/`. The wallet image is from Samuel's Development's free item image library, https://fivem.samueldev.shop/images (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Keep this credit if you share it.
+Copy the images in `install/` into `ox_inventory/web/images/`. They are from Samuel's Development's free item image library, https://fivem.samueldev.shop/images (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Keep this credit if you share it.
 
 The tables are created on start. Renewed-Banking's accounts, balances and transactions carry over.
 

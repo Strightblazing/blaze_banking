@@ -58,7 +58,7 @@ table.insert(DataHooks, function(_, d, ctx)
 end)
 
 Actions.printStub = function(src, data)
-    if not P.printItem or GetResourceState('ox_inventory') ~= 'started' then return false, 'Printing is turned off.' end
+    if not ItemExists(P.printItem) then return false, 'Printing is turned off.' end
     local cid = Bank.cidOf(src)
     local r = MySQL.single.await('SELECT * FROM blaze_bank_paystubs WHERE id = ? AND citizenid = ?', { tonumber(data.id), cid })
     if not r then return false, 'Stub not found.' end

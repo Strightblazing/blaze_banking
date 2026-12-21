@@ -27,9 +27,9 @@ function Bank.getData(src)
         player = { cid = cid, name = GetCharacterName(Player), job = job.label, grade = job.gradeLabel, cash = cash },
         accounts = accounts, economy = Econ.summary(),
         features = {
-            cards = Config.cards.enabled, stubs = Config.paystubs.enabled, savings = Config.savings.enabled,
+            cards = Cards.on(), stubs = Config.paystubs.enabled, savings = Config.savings.enabled,
             recurring = Config.recurring.enabled, bills = Config.bills.enabled ~= false and (Config.bills.own ~= false or GetResourceState('bs_billing') == 'started'),
-            printStub = Config.paystubs.printItem and true or false, canCreate = s.canCreate == true,
+            printStub = ItemExists(Config.paystubs.printItem), canCreate = s.canCreate == true,
         },
         categories = Config.cards.categories,
     }
@@ -369,7 +369,7 @@ lib.callback.register('blaze_banking:server:open', function(src, kind, index)
         s.branchLabel = 'ATM'
     end
     Sessions[src] = s
-    local needCard = s.atm and Config.cards.enabled and Config.cards.requireCardAtAtm
+    local needCard = s.atm and Cards.on() and Config.cards.requireCardAtAtm
     return { needCard = needCard, data = not needCard and Bank.getData(src) or nil }
 end)
 
