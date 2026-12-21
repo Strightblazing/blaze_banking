@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 (unreleased)
+## 1.4.0 (2026-12-21)
 
 - **Only the basics are required:** a framework, ox_lib, oxmysql and ox_target. ox_inventory and the items are optional.
   Without the bank card item, ATMs open your own account instead of refusing everyone, and the console says why. The

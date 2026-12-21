@@ -9,13 +9,14 @@ local money = Bank.money
 local modes = {} -- [job] = 'deposit' | 'collect' (what the boss picked)
 
 CreateThread(function()
-    local has = MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blaze_bank_society' AND COLUMN_NAME = 'paycheck_mode']])
-    if (tonumber(has) or 0) == 0 then MySQL.query.await('ALTER TABLE `blaze_bank_society` ADD COLUMN `paycheck_mode` varchar(10) NULL') end
     MySQL.query.await([[CREATE TABLE IF NOT EXISTS `blaze_bank_held_pay` (
         `id` int unsigned NOT NULL AUTO_INCREMENT, `citizenid` varchar(50) NOT NULL, `job` varchar(50) NULL, `job_label` varchar(64) NULL,
         `amount` int NOT NULL, `created_at` int NOT NULL,
         PRIMARY KEY (`id`), INDEX `cid` (`citizenid`), INDEX `job` (`job`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;]])
+    while not Bank.ready do Wait(100) end -- main.lua creates blaze_bank_society (first start on a new database)
+    local has = MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blaze_bank_society' AND COLUMN_NAME = 'paycheck_mode']])
+    if (tonumber(has) or 0) == 0 then MySQL.query.await('ALTER TABLE `blaze_bank_society` ADD COLUMN `paycheck_mode` varchar(10) NULL') end
     for _, r in ipairs(MySQL.query.await('SELECT job, paycheck_mode FROM blaze_bank_society WHERE paycheck_mode IS NOT NULL') or {}) do
         modes[r.job] = r.paycheck_mode
     end
