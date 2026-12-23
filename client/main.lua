@@ -2,9 +2,15 @@
 local isOpen = false
 local progressBar = Config.progressbar == 'circle' and lib.progressCircle or lib.progressBar
 
+-- Blaze HUD, when it runs: hide it (false) or let it come back (true)
+local function showHud(on)
+    if GetResourceState('blaze_hud') == 'started' then pcall(function() exports.blaze_hud:setHudVisible(on) end) end
+end
+
 local function focus(on)
     isOpen = on
     SetNuiFocus(on, on)
+    showHud(not on)
 end
 
 local function send(action, data)
