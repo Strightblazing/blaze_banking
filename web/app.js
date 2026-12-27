@@ -155,7 +155,10 @@ let lastScreen = null;
 function render() {
   if (!S.view) return;
   const screen = [S.view, S.tab, S.socTab, !!S.atmCard, S.cardMode].join('|');
+  // same screen: stay where the player had scrolled to
+  const spots = ['.body', '.navs'].map((q) => { const x = screen === lastScreen && root.querySelector(q); return x ? x.scrollTop : 0; });
   draw();
+  ['.body', '.navs'].forEach((q, i) => { const x = spots[i] && root.querySelector(q); if (x) x.scrollTop = spots[i]; });
   if (screen === lastScreen) root.querySelectorAll('.fade').forEach((x) => x.classList.remove('fade'));
   lastScreen = screen;
   Cards.mount();
