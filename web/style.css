@@ -316,3 +316,20 @@ input,select,textarea{font-family:inherit}
 .acts{position:relative;display:flex;gap:10px}.act{flex:1;min-width:0;min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:12px;border:1px solid #ffffff1a;background:#0b0e1373;color:var(--text);font-size:13px;font-weight:600;white-space:nowrap}
 .act:hover{border-color:var(--ember)}.act svg{color:var(--emberSoft)}.act.on{background:var(--ember);border-color:var(--ember);color:var(--emberInk)}.act.on svg{color:inherit}
 .ac-i{flex:none;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--emberBg);color:var(--emberSoft)}
+
+/* society: who can touch the money */
+.acc-r{display:grid;grid-template-columns:minmax(110px,1fr) 92px 80px 424px;gap:16px;align-items:center;min-height:60px;border-top:1px solid var(--row);font-size:14px}
+.acc-h{min-height:0;padding:18px 0 10px;border-top:0;font-size:12px;color:var(--faint)}
+.acc-r b{font-weight:600}
+.acc-boss{margin-left:8px;padding:3px 8px;border-radius:6px;background:var(--emberBg);color:var(--emberSoft);font-size:11px;font-style:normal;font-weight:600}
+.acc-full{grid-column:2/-1;color:var(--muted)}
+.acc-w{display:flex;align-items:center;gap:12px}
+.seg{display:flex;flex:none;padding:3px;border-radius:10px;background:var(--deep);border:1px solid var(--line2)}
+.seg button{min-height:32px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--emberBg);color:var(--emberSoft);font-weight:600}
+.acc-n{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:40px;padding:0 12px;border-radius:10px;background:var(--deep);border:1px solid var(--line2);color:var(--faint);font-size:13px;white-space:nowrap}
+.acc-n:focus-within{border-color:var(--ember)}
+.acc-n input{flex:1;width:0;min-width:0;border:0;outline:0;background:none;color:var(--text);font-size:14px;font-weight:600;appearance:textfield;-moz-appearance:textfield}
+.acc-n input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.acc-bar{display:flex;align-items:center;gap:10px;margin-top:6px;padding-top:16px;border-top:1px solid var(--row);color:var(--soft)}

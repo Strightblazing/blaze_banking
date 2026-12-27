@@ -9,7 +9,7 @@ const toastEl = document.getElementById('toast');
 const S = {
   view: null, data: null, tab: 'overview', filter: 'all', q: '', acctFilter: 'all', stub: 0, card: 0, acct: null,
   members: {}, soc: null, socTab: 'funds', payMode: 'all', payroll: {}, city: null, atm: null, atmCard: null, pin: '',
-  form: {}, fromSociety: false, currency: 'USD', busy: false,
+  access: {}, form: {}, fromSociety: false, currency: 'USD', busy: false,
 };
 
 /* ---------- helpers ---------- */
@@ -574,7 +574,6 @@ function renderSociety() {
   if (S.socTab === 'cards') return Cards.vDeptCards(s);
   if (S.socTab === 'transactions') return vSocTx(s);
   if (S.socTab === 'bills') return `<div class="stack" style="gap:16px">${s.bills ? bizView(s.bills, 'soc') : ''}<div class="s13 faint">Click a bill to see its lines. Bills your staff send for ${esc(s.label)} pay into this account.</div></div>`;
-  const cols = 'grid-template-columns:minmax(130px,1fr) 44px 60px 96px 60px;gap:10px';
   return `<div class="stack" style="gap:16px">
     <div class="row"><div class="stat"><div class="small faint">In this week</div><div class="v num in">+ ${fmt(s.weekIn)}</div></div><div class="stat"><div class="small faint">Out this week</div><div class="v num out">− ${fmt(s.weekOut)}</div></div>
       <div class="stat${s.balance < s.lowWarn ? ' warn' : ''}"><div class="small faint">Weeks left at this pace</div><div class="v num">${s.runwayWeeks != null ? s.runwayWeeks : 'Growing'}</div></div>
@@ -582,14 +581,36 @@ function renderSociety() {
     ${s.collectOn ? `<section class="card between" style="gap:20px;padding:18px 24px"><div class="grow"><h2 style="margin-bottom:4px">Paychecks</h2>
       <div class="small faint">${s.paycheckMode === 'collect' ? 'Automatic paychecks wait at any bank branch until staff collect them, as cash or into checking.' : 'Automatic paychecks go straight into staff bank accounts.'} Payroll runs and bonuses always go to the bank.${s.paycheckWaiting && s.paycheckWaiting.total > 0 ? ` <span class="in">${fmt(s.paycheckWaiting.total)} waiting for ${s.paycheckWaiting.people} ${s.paycheckWaiting.people === 1 ? 'person' : 'people'}.</span>` : ''}</div></div>
       <div class="gap10" style="flex-shrink:0"><button class="chip soft${s.paycheckMode !== 'collect' ? ' on' : ''}" data-a="payCollect" data-v="deposit">Direct deposit</button><button class="chip soft${s.paycheckMode === 'collect' ? ' on' : ''}" data-a="payCollect" data-v="collect">Collect at the bank</button></div></section>` : ''}
-    <div class="row" style="align-items:flex-start">
-      <section class="card" style="flex:1.25;min-width:0"><h2 style="margin-bottom:6px">Who can touch the money</h2><div class="small faint" style="margin-bottom:10px">Withdraw per day: 0 = no, -1 = no limit. Boss grades always have full access.</div>
-        <div class="thead" style="${cols};padding:0 0 8px;border:0"><span>Rank</span><span>View</span><span>Deposit</span><span>Withdraw/day</span><span></span></div>
-        ${s.grades.map((g) => `<div class="tr" style="${cols};padding:9px 0">${g.isboss ? `<span>${esc(g.name)} <span class="small faint">boss</span></span><span class="in">Yes</span><span class="in">Yes</span><span class="num">No limit</span><span></span>`
-          : `<span>${esc(g.name)}</span><span><input type="checkbox" data-g="${g.level}" data-k="view"${g.view ? ' checked' : ''} aria-label="View" style="width:20px;height:20px"></span><span><input type="checkbox" data-g="${g.level}" data-k="deposit"${g.deposit ? ' checked' : ''} aria-label="Deposit" style="width:20px;height:20px"></span>
-            <span><input class="inp num" style="height:36px;width:100%;min-width:0" type="number" min="-1" data-g="${g.level}" data-k="withdrawDaily" value="${g.withdrawDaily}" aria-label="Withdraw per day"></span><button class="btn sm" data-a="saveGrade" data-v="${g.level}">Save</button>`}</div>`).join('')}</section>
-      <section class="card" style="flex:1"><h2 style="margin-bottom:6px">History · who did what</h2>${s.history.slice(0, 14).map((h) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--row);font-size:13px"><span class="faint" style="width:100px;flex-shrink:0">${when(h.time)}</span><span class="grow ell">${esc(h.title)}${h.message && h.message !== h.title ? ' · ' + esc(h.message) : ''}</span><span class="num ${h.type === 'deposit' ? 'in' : 'out'}" style="font-weight:600">${signed(h.amount, h.type === 'deposit')}</span></div>`).join('') || '<div class="faint s13">Nothing yet.</div>'}</section>
-    </div></div>`;
+    ${vAccess(s)}
+      <section class="card"><h2 style="margin-bottom:6px">History · who did what</h2>${s.history.slice(0, 14).map((h) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--row);font-size:13px"><span class="faint" style="width:130px;flex-shrink:0">${when(h.time)}</span><span class="grow ell">${esc(h.title)}${h.message && h.message !== h.title ? ' · ' + esc(h.message) : ''}</span><span class="num ${h.type === 'deposit' ? 'in' : 'out'}" style="font-weight:600">${signed(h.amount, h.type === 'deposit')}</span></div>`).join('') || '<div class="faint s13">Nothing yet.</div>'}</section>
+    </div>`;
+}
+
+/* who can touch the money: edits wait in S.access until "Save changes", so several ranks can be set in one go */
+const accOf = (g) => ({ view: !!g.view, deposit: !!g.deposit, mode: g.withdrawDaily < 0 ? 'any' : g.withdrawDaily > 0 ? 'limit' : 'none', amount: g.withdrawDaily > 0 ? g.withdrawDaily : '' });
+const accDaily = (a) => (a.mode === 'any' ? -1 : a.mode === 'limit' ? Math.max(0, Math.floor(+a.amount || 0)) : 0);
+const accDraft = (level) => S.access[level] || (S.access[level] = accOf(S.soc.grades.find((g) => g.level === +level)));
+const accChanged = () => S.soc.grades.filter((g) => {
+  const a = S.access[g.level];
+  return a && !g.isboss && ((a.mode === 'limit' && !accDaily(a)) || a.view !== !!g.view || a.deposit !== !!g.deposit || accDaily(a) !== Math.max(-1, g.withdrawDaily));
+});
+function accBar() {
+  const n = accChanged().length, bar = document.getElementById('accBar');
+  if (!bar) return;
+  bar.classList.toggle('hidden', !n);
+  bar.firstElementChild.textContent = `${n} ${n === 1 ? 'rank' : 'ranks'} changed, not saved yet`;
+}
+function vAccess(s) {
+  const n = accChanged().length, sym = fmt(0).replace(/[\d\s.,]/g, '');
+  const sw = (g, k, on, label) => `<button class="toggle${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(g.name)}: ${label}" data-a="accFlip" data-v="${g.level}" data-k="${k}"><span></span></button>`;
+  return `<section class="card acc"><h2>Who can touch the money</h2><div class="s13 faint" style="margin-top:4px">Set what each rank can do with this account. Boss ranks always have full access.</div>
+    <div class="acc-r acc-h"><span>Rank</span><span>See account</span><span>Deposit</span><span>Withdraw</span></div>
+    ${s.grades.map((g) => {
+    if (g.isboss) return `<div class="acc-r"><b>${esc(g.name)}<i class="acc-boss">Boss</i></b><span class="acc-full">Full access, no limit</span></div>`;
+    const a = S.access[g.level] || accOf(g);
+    return `<div class="acc-r"><b>${esc(g.name)}</b>${sw(g, 'view', a.view, 'see account')}${sw(g, 'deposit', a.deposit, 'deposit')}<div class="acc-w"><div class="seg" role="group" aria-label="${esc(g.name)}: withdraw">${[['none', 'Not allowed'], ['limit', 'Daily limit'], ['any', 'No limit']].map(([m, t]) => `<button class="${a.mode === m ? 'on' : ''}" aria-pressed="${a.mode === m}" data-a="accMode" data-v="${g.level}" data-m="${m}">${t}</button>`).join('')}</div>${a.mode === 'limit' ? `<label class="acc-n"><span>${esc(sym)}</span><input class="num" type="number" min="1" step="1" placeholder="0" data-acc="${g.level}" value="${esc(a.amount)}" aria-label="${esc(g.name)}: withdraw per day"><span>a day</span></label>` : ''}</div></div>`;
+  }).join('')}
+    <div class="acc-bar${n ? '' : ' hidden'}" id="accBar"><span class="grow s13">${n} ${n === 1 ? 'rank' : 'ranks'} changed, not saved yet</span><button class="btn sm" data-a="accUndo">Undo</button><button class="btn pri sm" data-a="accSave">Save changes</button></div></section>`;
 }
 
 /* society account: every transaction, with filters and search */
@@ -706,7 +727,7 @@ const H = {
   addMember: (el) => modal({ title: 'Add a member', fields: [{ name: 'target', label: 'Server ID or citizen ID' }, { name: 'withdraw', label: 'Can withdraw', type: 'check' }], confirm: 'Add', onSubmit: (v) => act('addMember', { account: el.dataset.v, target: v.target, withdraw: v.withdraw }).then(() => { delete S.members[el.dataset.v]; render(); }) }),
   removeMember: (el) => modal({ title: `Remove ${el.dataset.n}?`, confirm: 'Remove', danger: true, onSubmit: () => act('removeMember', { account: el.dataset.acc, cid: el.dataset.cid }).then(() => { delete S.members[el.dataset.acc]; render(); }) }),
   perm: (el) => { const m = S.members[el.dataset.acc].members.find((x) => x.cid === el.dataset.cid); m[el.dataset.k] = !m[el.dataset.k]; act('setMemberPerms', { account: el.dataset.acc, cid: m.cid, deposit: m.deposit, withdraw: m.withdraw }); },
-  society: async (el) => { const d = await post('society', { job: el.dataset.v }); if (!d) return toast('Only bosses can open this.', false); S.soc = d; S.view = 'society'; S.socTab = 'funds'; S.fromSociety = true; S.payroll = {}; render(); },
+  society: async (el) => { const d = await post('society', { job: el.dataset.v }); if (!d) return toast('Only bosses can open this.', false); S.soc = d; S.access = {}; S.view = 'society'; S.socTab = 'funds'; S.fromSociety = true; S.payroll = {}; render(); },
   backToBank: () => { S.view = 'bank'; render(); },
   socTab: (el) => { S.socTab = el.dataset.v; render(); },
   sfilter: (el) => { S.sfilter = el.dataset.v; render(); },
@@ -714,7 +735,35 @@ const H = {
   payCollect: (el) => { if (el.dataset.v !== S.soc.paycheckMode) socAct('paycheckMode', { mode: el.dataset.v }); },
   collectPay: (el) => act('collectPay', { to: el.dataset.v }),
   payToggle: (el) => { const l = S.payroll[el.dataset.v]; l.on = !l.on; render(); },
-  saveGrade: (el) => { const g = el.dataset.v; const q = (k) => root.querySelector(`[data-g="${g}"][data-k="${k}"]`); socAct('setAccess', { grade: +g, view: q('view').checked, deposit: q('deposit').checked, withdrawDaily: +q('withdrawDaily').value }); },
+  accFlip: (el) => { const a = accDraft(el.dataset.v), k = el.dataset.k; a[k] = !a[k]; render(); },
+  accMode: (el) => {
+    const v = el.dataset.v;
+    accDraft(v).mode = el.dataset.m;
+    render();
+    if (el.dataset.m === 'limit') { const n = root.querySelector(`[data-acc="${v}"]`); if (n) n.focus(); }
+  },
+  accUndo: () => { S.access = {}; render(); },
+  accSave: async () => {
+    const list = accChanged();
+    if (S.busy || !list.length) return;
+    if (list.some((g) => S.access[g.level].mode === 'limit' && !accDaily(S.access[g.level]))) return toast('Type a daily limit, or pick Not allowed.', false);
+    const job = S.soc.job;
+    let saved = 0, fail = null;
+    S.busy = true;
+    for (const g of list) {
+      const a = S.access[g.level];
+      const res = await post('societyAction', { job, name: 'setAccess', data: { grade: g.level, view: a.view, deposit: a.deposit, withdrawDaily: accDaily(a) } });
+      if (!res || !res.ok) { fail = (res && res.msg) || 'No answer from the bank.'; break; }
+      if (!S.soc || S.soc.job !== job) break;
+      if (res.society) S.soc = res.society;
+      delete S.access[g.level];
+      saved++;
+    }
+    S.busy = false;
+    if (S.view !== 'society') return;
+    toast(fail || `Access saved for ${saved} ${saved === 1 ? 'rank' : 'ranks'}.`, !fail);
+    render();
+  },
   runPayroll: () => {
     const lines = S.soc.staff.filter((m) => !m.isMe && S.payroll[m.cid] && S.payroll[m.cid].on && S.payroll[m.cid].amount > 0).map((m) => ({ cid: m.cid, amount: S.payroll[m.cid].amount, hours: m.hours }));
     const total = lines.reduce((s, l) => s + l.amount, 0);
@@ -742,6 +791,7 @@ root.addEventListener('input', (e) => {
   if (el.id === 'q') { S.q = el.value; if (S.tab !== 'activity') { S.tab = 'activity'; render(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); } else { rerenderKeepFocus('q'); } return; }
   if (el.id === 'sq') { S.sq = el.value; rerenderKeepFocus('sq'); return; }
   if (el.id === 'bq') { S.bq = el.value; rerenderKeepFocus('bq'); return; }
+  if (el.dataset.acc) { accDraft(el.dataset.acc).amount = el.value; accBar(); return; }
   if (el.dataset.f) { S.form[el.dataset.f] = el.value; return; }
   if (el.dataset.pay) {
     S.payroll[el.dataset.pay].amount = Math.max(0, Math.floor(+el.value || 0));
@@ -784,7 +834,7 @@ window.addEventListener('message', (e) => {
   S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.sq = ''; S.sfilter = 'all'; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
   if (m.action === 'open') { S.data = m.data; S.view = m.data && m.data.atm ? 'atm' : 'bank'; S.tab = 'overview'; }
   else if (m.action === 'openAtm') { S.atm = m.data; S.view = 'atmCards'; S.data = { bankName: (m.data && m.data.bankName) || Brand.name }; }
-  else if (m.action === 'openSociety') { S.soc = m.data; S.view = 'society'; S.socTab = (m.data && m.data.openTab) || 'funds'; S.data = S.data || { bankName: Brand.name }; }
+  else if (m.action === 'openSociety') { S.soc = m.data; S.access = {}; S.view = 'society'; S.socTab = (m.data && m.data.openTab) || 'funds'; S.data = S.data || { bankName: Brand.name }; }
   else if (m.action === 'openCity') { S.city = m.data; S.view = 'cityOnly'; S.data = S.data || { bankName: Brand.name }; }
   else return;
   render();
