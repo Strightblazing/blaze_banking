@@ -179,7 +179,7 @@ local function businessMenu(p)
 end
 
 ---------------------------------------------------------------------------
--- Send a bill: who > as whom > lines (price list or custom) > note, due date > send
+-- Send a bill: one form (who, what for, note) > check it > send
 ---------------------------------------------------------------------------
 local builder -- forward
 
@@ -199,17 +199,6 @@ local function lineMenu(draft, i)
     lib.showContext('bb_bill_line')
 end
 
-local function addLine(draft, label, price)
-    if #draft.items >= draft.maxLines then notify(('At most %d lines on a bill.'):format(draft.maxLines), 'error') return builder(draft) end
-    local v = lib.inputDialog(label and ('Add · ' .. label) or 'Add a line', {
-        { type = 'input', label = 'Item', default = label, required = true, min = 2, max = 48, placeholder = 'Engine repair, treatment, ...' },
-        { type = 'number', label = 'Quantity', default = 1, min = 1, max = 99, required = true },
-        { type = 'number', label = 'Price each', default = price, min = 0, max = draft.max, required = true, icon = 'dollar-sign' },
-    })
-    if v then draft.items[#draft.items + 1] = { label = v[1], qty = math.floor(v[2]), price = math.floor(v[3]) } end
-    builder(draft)
-end
-
 --- Items in the order of the list, sorted into their groups: { { name, items = { { label, price, i } } } }
 local function grouped(list)
     local out, at = {}, {}
@@ -217,7 +206,7 @@ local function grouped(list)
         local g = p.group or 'Other'
         if not at[g] then at[g] = #out + 1 out[#out + 1] = { name = g, items = {} } end
         local items = out[at[g]].items
-        items[#items + 1] = { label = p.label, price = p.price, i = i }
+        items[#items + 1] = { label = p.label, price = p.price, group = p.group, i = i }
     end
     return out
 end
@@ -227,40 +216,6 @@ local function draftTotal(draft)
     for _, l in ipairs(draft.items) do total = total + l.qty * l.price end
     return total
 end
-
-local function presetLine(draft, label)
-    for _, l in ipairs(draft.items) do if l.preset == label then return l end end
-end
-
---- One tap adds one. The menu stays open so several items can be picked in a row.
-local function tapPreset(draft, p, again)
-    local l = presetLine(draft, p.label)
-    if l then
-        if l.qty < 99 then l.qty = l.qty + 1 end
-    elseif #draft.items >= draft.maxLines then
-        notify(('At most %d lines on a bill.'):format(draft.maxLines), 'error')
-    else
-        draft.items[#draft.items + 1] = { label = p.label, qty = 1, price = p.price, preset = p.label }
-    end
-    again()
-end
-
-local function presetOptions(draft, items, again)
-    local options = {}
-    for _, p in ipairs(items) do
-        local l = presetLine(draft, p.label)
-        options[#options + 1] = { title = l and ('%s  ×%d'):format(p.label, l.qty) or p.label, description = money(p.price), icon = l and 'circle-check' or 'plus',
-            iconColor = l and '#30A46C' or nil, onSelect = function() tapPreset(draft, p, again) end }
-    end
-    return options
-end
-
-local function doneOption(draft)
-    return { title = ('Next · %s'):format(money(draftTotal(draft))), description = 'Check the bill and send it', icon = 'file-invoice-dollar', iconColor = '#30A46C', arrow = true,
-        onSelect = function() builder(draft) end }
-end
-
-local pickPreset -- forward
 
 --- Who gets the money: your job or yourself. Tap to switch
 local function billAs(draft, again)
@@ -272,54 +227,63 @@ local function billAs(draft, again)
     end }
 end
 
-local function pickGroup(draft, name)
-    local group
-    for _, g in ipairs(grouped(draft.as.presets)) do if g.name == name then group = g end end
-    if not group then return pickPreset(draft) end
-    local options = presetOptions(draft, group.items, function() pickGroup(draft, name) end)
-    if #draft.items > 0 then table.insert(options, 1, doneOption(draft)) end
-    lib.registerContext({ id = 'bb_bill_group', title = name, menu = 'bb_bill_presets', onBack = function() pickPreset(draft) end, options = options })
-    lib.showContext('bb_bill_group')
-end
-
-local function searchPresets(draft, q)
-    if not q then
-        local v = lib.inputDialog('Search the price list', { { type = 'input', label = 'Item', required = true } })
-        if not v then return pickPreset(draft) end
-        q = v[1]
-    end
-    local found = {}
-    for _, p in ipairs(draft.as.presets) do if p.label:lower():find(q:lower(), 1, true) then found[#found + 1] = p end end
-    if #found == 0 then notify(('Nothing called "%s" on the list.'):format(q), 'error') return pickPreset(draft) end
-    local options = presetOptions(draft, found, function() searchPresets(draft, q) end)
-    if #draft.items > 0 then table.insert(options, 1, doneOption(draft)) end
-    lib.registerContext({ id = 'bb_bill_group', title = 'Search · ' .. q, menu = 'bb_bill_presets', onBack = function() pickPreset(draft) end, options = options })
-    lib.showContext('bb_bill_group')
-end
-
-pickPreset = function(draft)
-    local list, groups = draft.as.presets or {}, grouped(draft.as.presets)
-    local options = {}
-    if #draft.items > 0 then options[1] = doneOption(draft) end
-    if #list > 10 then options[#options + 1] = { title = 'Search', icon = 'magnifying-glass', onSelect = function() searchPresets(draft) end } end
-    if #groups > 1 then
-        for _, g in ipairs(groups) do
-            local n, names = 0, {}
-            for i, p in ipairs(g.items) do
-                local l = presetLine(draft, p.label)
-                if l then n = n + l.qty end
-                if i <= 3 then names[i] = p.label end
-            end
-            options[#options + 1] = { title = n > 0 and ('%s  ×%d'):format(g.name, n) or g.name, description = table.concat(names, ', ') .. (#g.items > 3 and ', ...' or ''),
-                icon = 'folder', iconColor = n > 0 and '#30A46C' or nil, arrow = true, onSelect = function() pickGroup(draft, g.name) end }
+--- The form: who (a new bill only), what for (dropdown with the price list, more than one can be picked), your own item, note.
+--- targets = the people nearby, or nil to change what an existing bill is for. Returns false when it was closed.
+local function billForm(draft, targets)
+    local presets, rows, at = draft.as.presets or {}, {}, {}
+    local typed = {} -- kept when something has to be filled in again
+    local picked, prices = {}, {}
+    for _, p in ipairs(presets) do prices[p.label] = p.price end
+    for _, l in ipairs(draft.items) do if l.preset and prices[l.preset] then picked[#picked + 1] = l.preset end end
+    while true do
+        rows, at = {}, {}
+        local function row(key, r) rows[#rows + 1] = r at[key] = #rows end
+        if targets then
+            local people = {}
+            for i, t in ipairs(targets) do people[i] = { value = tostring(t.value), label = ('%s · ID %d'):format(t.label, t.id) } end
+            row('who', { type = 'select', label = 'Who', options = people, default = typed.who or people[1].value, required = true, icon = 'user' })
         end
-    else
-        for _, o in ipairs(presetOptions(draft, list, function() pickPreset(draft) end)) do options[#options + 1] = o end
+        if #presets > 0 then
+            local list = {}
+            for _, g in ipairs(grouped(presets)) do
+                for _, p in ipairs(g.items) do list[#list + 1] = { value = p.label, label = ('%s%s · %s'):format(p.group and (p.group .. ': ') or '', p.label, money(p.price)) } end
+            end
+            row('what', { type = 'multi-select', label = 'What is it for?', description = 'Pick one or more. Type to search', options = list, default = #picked > 0 and picked or nil,
+                searchable = true, clearable = true, icon = 'list' })
+        end
+        row('own', { type = 'input', label = #presets > 0 and 'Something else (optional)' or 'What is it for?', default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
+        row('price', { type = 'number', label = #presets > 0 and 'Its price' or 'Price', default = typed.price, min = 0, max = draft.max, icon = 'dollar-sign' })
+        if targets then row('note', { type = 'textarea', label = 'Note (optional)', default = typed.note, max = 255, autosize = true }) end
+        local v = lib.inputDialog(targets and 'Bill someone' or 'What is it for?', rows)
+        if not v then return false end
+        typed = { who = v[at.who or 0], own = v[at.own], price = v[at.price], note = v[at.note or 0] }
+        picked = at.what and v[at.what] or {}
+
+        local own = (typed.own or ''):gsub('^%s+', ''):gsub('%s+$', '')
+        local items = {}
+        -- your own items stay, and what was already picked keeps its quantity and price
+        for _, l in ipairs(draft.items) do if not (l.preset and prices[l.preset]) then items[#items + 1] = l end end
+        for _, name in ipairs(picked) do
+            local line
+            for _, l in ipairs(draft.items) do if l.preset == name then line = l end end
+            if prices[name] then items[#items + 1] = line or { label = name, qty = 1, price = prices[name], preset = name } end
+        end
+        if own ~= '' then items[#items + 1] = { label = own, qty = 1, price = math.floor(typed.price or 0) } end
+
+        if own ~= '' and #own < 2 then notify('That item name is too short.', 'error')
+        elseif own ~= '' and not typed.price then notify(('Fill in a price for "%s".'):format(own), 'error')
+        elseif own == '' and (typed.price or 0) > 0 then notify('Fill in what that price is for.', 'error')
+        elseif #items == 0 then notify('Pick what the bill is for.', 'error')
+        elseif #items > draft.maxLines then notify(('At most %d items on a bill.'):format(draft.maxLines), 'error')
+        else
+            draft.items = items
+            if targets then
+                for _, t in ipairs(targets) do if tostring(t.value) == tostring(typed.who) then draft.target = t end end
+                draft.note = typed.note and #typed.note > 0 and typed.note or nil
+            end
+            return true
+        end
     end
-    options[#options + 1] = { title = 'Something else', description = 'Type your own item and price', icon = 'pen', onSelect = function() addLine(draft) end }
-    if #draft.asList > 1 then options[#options + 1] = billAs(draft, function() if #(draft.as.presets or {}) > 0 then pickPreset(draft) else builder(draft) end end) end
-    lib.registerContext({ id = 'bb_bill_presets', title = 'What is it for?', menu = 'bb_bill_build', onBack = function() builder(draft) end, options = options })
-    lib.showContext('bb_bill_presets')
 end
 
 local function send(draft, total)
@@ -347,10 +311,7 @@ builder = function(draft)
         options[#options + 1] = { title = ('%s%s'):format(l.label, l.qty > 1 and (' ×' .. l.qty) or ''), description = ('%s each · %s'):format(money(l.price), money(l.qty * l.price)),
             icon = 'receipt', arrow = true, onSelect = function() lineMenu(draft, i) end }
     end
-    if draft.as.presets and #draft.as.presets > 0 then
-        options[#options + 1] = { title = #draft.items > 0 and 'Add more' or 'Pick from the price list', icon = 'list', arrow = true, onSelect = function() pickPreset(draft) end }
-    end
-    options[#options + 1] = { title = 'Something else', description = 'Type your own item and price', icon = 'plus', onSelect = function() addLine(draft) end }
+    options[#options + 1] = { title = 'Change what it\'s for', description = 'Add or take off items', icon = 'list', onSelect = function() billForm(draft) builder(draft) end }
     options[#options + 1] = { title = draft.note and 'Note' or 'Add a note', description = draft.note or 'Optional', icon = 'note-sticky', onSelect = function()
         local v = lib.inputDialog('Note', { { type = 'textarea', label = 'Note', default = draft.note, max = 255, autosize = true } })
         if v then draft.note = (v[1] and #v[1] > 0) and v[1] or nil end
@@ -362,23 +323,17 @@ builder = function(draft)
         builder(draft)
     end }
     if #draft.asList > 1 then options[#options + 1] = billAs(draft, function() builder(draft) end) end
-    lib.registerContext({ id = 'bb_bill_build', title = 'Bill for ' .. draft.target.label, menu = 'bb_bill_who', options = options })
+    lib.registerContext({ id = 'bb_bill_build', title = 'Bill for ' .. draft.target.label, menu = draft.back, options = options })
     lib.showContext('bb_bill_build')
 end
 
-local function sendBill()
+local function sendBill(fromMenu)
     local o, err = lib.callback.await('blaze_banking:server:billOptions', false)
     if not o then return notify(err or 'You can\'t send bills.', 'error') end
     if #o.targets == 0 then return notify(('Nobody within %.0f m to bill.'):format(BL.distance or 5.0), 'error') end
-    local options = {}
-    for _, t in ipairs(o.targets) do
-        options[#options + 1] = { title = t.label, description = ('ID %d · %.1f m away'):format(t.id, t.dist), icon = 'user', arrow = true, onSelect = function()
-            local draft = { target = t, as = o.as[1], asList = o.as, items = {}, note = nil, due = o.dueDays, maxDue = o.maxDueDays, max = o.max, maxLines = o.maxLines }
-            if #(draft.as.presets or {}) > 0 then pickPreset(draft) else builder(draft) end -- straight to the price list
-        end }
-    end
-    lib.registerContext({ id = 'bb_bill_who', title = 'Who are you billing?', menu = 'bb_bill_main', options = options })
-    lib.showContext('bb_bill_who')
+    local draft = { target = o.targets[1], as = o.as[1], asList = o.as, items = {}, note = nil, due = o.dueDays, maxDue = o.maxDueDays, max = o.max, maxLines = o.maxLines,
+        back = fromMenu and 'bb_bill_main' or nil }
+    if billForm(draft, o.targets) then builder(draft) elseif fromMenu then lib.showContext('bb_bill_main') end
 end
 
 ---------------------------------------------------------------------------
@@ -485,7 +440,7 @@ end
 mainMenu = function()
     local m = lib.callback.await('blaze_banking:server:billMenu', false)
     if not m then return notify('Bills are turned off.', 'error') end
-    local options = { { title = 'Bill someone', description = 'Charge a person near you', icon = 'file-signature', arrow = true, onSelect = sendBill } }
+    local options = { { title = 'Bill someone', description = 'Charge a person near you', icon = 'file-signature', onSelect = function() sendBill(true) end } }
     -- only what there is something in
     if #m.open > 0 then
         local owe, overdue = 0, 0
@@ -523,7 +478,7 @@ function OpenPriceList(job, parent)
 end
 
 exports('OpenBilling', function() mainMenu() end)
-exports('SendBill', sendBill)
+exports('SendBill', function() sendBill() end)
 exports('OpenBills', function() toPay() end)
 
 -- a new bill: offer to pay it now

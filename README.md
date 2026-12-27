@@ -211,8 +211,8 @@ The event `Renewed-Banking:client:openBankUI` still opens the bank.
 
 The menu only shows what you have: no bills to pay means no row for it.
 
-- **Bill someone:** pick a person within `distance`, tap what it's for, then **Next** and **Send bill**. Add lines from your job's price list
-  (`Config.bills.presets`, sorted into groups; tap to add) or your own, change quantity and price, add a note, set the due date, choose who the money goes to: your job
+- **Bill someone:** one form. Pick a person within `distance`, choose what it's for in the dropdown (one or more), check it and **Send bill**. Add lines from your job's price list
+  (`Config.bills.presets`, sorted into groups) or your own, change quantity and price, add a note, set the due date, choose who the money goes to: your job
   (on duty) or yourself. They get a popup to pay now or later.
 - **Pay my bills:** yours, with due dates and overdue ones marked. Pay one, or all at once.
 - **Bills I sent:** with Remind (the payer gets a notice, once every `remindCooldown` minutes) and Cancel.
