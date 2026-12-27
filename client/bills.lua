@@ -230,6 +230,7 @@ end
 --- The form: who (a new bill only), what for (dropdown with the price list, more than one can be picked), your own item, note.
 --- targets = the people nearby, or nil to change what an existing bill is for. Returns false when it was closed.
 local function billForm(draft, targets)
+    local heading = #draft.asList == 1 and (draft.as.value == 'me' and 'Bill from yourself' or 'Bill from ' .. draft.as.label) or 'Bill someone'
     local presets, rows, at = draft.as.presets or {}, {}, {}
     local typed = {} -- kept when something has to be filled in again
     local picked, prices = {}, {}
@@ -255,7 +256,7 @@ local function billForm(draft, targets)
             description = #presets == 0 and draft.as.value ~= 'me' and 'The price list is empty. A boss adds items in /bill > Change prices' or nil, default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
         row('price', { type = 'number', label = #presets > 0 and 'Its price' or 'Price', default = typed.price, min = 0, max = draft.max, icon = 'dollar-sign' })
         if targets then row('note', { type = 'textarea', label = 'Note (optional)', default = typed.note, max = 255, autosize = true }) end
-        local v = lib.inputDialog(targets and 'Bill someone' or 'What is it for?', rows)
+        local v = lib.inputDialog(targets and heading or 'What is it for?', rows)
         if not v then return false end
         typed = { who = v[at.who or 0], own = v[at.own], price = v[at.price], note = v[at.note or 0] }
         picked = at.what and v[at.what] or {}
@@ -328,10 +329,17 @@ builder = function(draft)
     lib.showContext('bb_bill_build')
 end
 
-local function sendBill(fromMenu)
+--- as = bill for this job (or 'me') only; nil = the first one, and it can be switched on the bill
+local function sendBill(fromMenu, as)
     local o, err = lib.callback.await('blaze_banking:server:billOptions', false)
     if not o then return notify(err or 'You can\'t send bills.', 'error') end
     if #o.targets == 0 then return notify(('Nobody within %.0f m to bill.'):format(BL.distance or 5.0), 'error') end
+    if as then
+        local only
+        for _, a in ipairs(o.as) do if a.value == as then only = a end end
+        if not only then return notify('You can\'t bill for that right now.', 'error') end
+        o.as, o.offDuty = { only }, nil
+    end
     local draft = { target = o.targets[1], as = o.as[1], asList = o.as, items = {}, note = nil, due = o.dueDays, maxDue = o.maxDueDays, max = o.max, maxLines = o.maxLines,
         back = fromMenu and 'bb_bill_main' or nil }
     if o.offDuty then notify(('You\'re off duty, so this bill is from yourself. Go on duty to use the price list of %s.'):format(o.offDuty)) end
@@ -442,7 +450,14 @@ end
 mainMenu = function()
     local m = lib.callback.await('blaze_banking:server:billMenu', false)
     if not m then return notify('Bills are turned off.', 'error') end
-    local options = { { title = 'Bill someone', description = 'Charge a person near you', icon = 'file-signature', onSelect = function() sendBill(true) end } }
+    local options = {}
+    -- your job and yourself each have their own row
+    if m.offDuty then options[1] = { title = 'Bill for ' .. m.offDuty, description = 'Go on duty first', icon = 'building', disabled = true } end
+    for _, a in ipairs(m.billFor or {}) do
+        local me = a.value == 'me'
+        options[#options + 1] = { title = me and 'Bill from myself' or 'Bill for ' .. a.label, description = me and 'The money goes to you' or 'From the price list. The money goes to the department',
+            icon = me and 'user' or 'file-signature', onSelect = function() sendBill(true, a.value) end }
+    end
     -- only what there is something in
     if #m.open > 0 then
         local owe, overdue = 0, 0
@@ -466,7 +481,7 @@ mainMenu = function()
     for _, j in ipairs(m.priceJobs or {}) do place(j.job, j.label).job = j.job end
     for _, p in ipairs(places) do
         local late = p.biz and p.biz.overdueCount or 0
-        options[#options + 1] = { title = p.label, description = (p.biz and p.job and 'Bills and prices' or p.biz and 'Bills' or 'Prices') .. (late > 0 and (' · %d late'):format(late) or ''),
+        options[#options + 1] = { title = p.label, description = (p.biz and p.job and 'See its bills, change prices' or p.biz and 'Bills' or 'Prices') .. (late > 0 and (' · %d late'):format(late) or ''),
             icon = 'building', arrow = true, onSelect = function() businessMenu(p) end }
     end
     lib.registerContext({ id = 'bb_bill_main', title = 'Billing', options = options })

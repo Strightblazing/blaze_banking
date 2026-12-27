@@ -376,6 +376,16 @@ end
 -- /bill and /bills (ox_lib menus)
 ---------------------------------------------------------------------------
 --- Who can I bill, as whom, and the price lists
+--- Who a player can bill for: their job (first) and themselves. Also the job's name when only being off duty keeps it out, and the job
+local function billAs(P)
+    local as, job = {}, GetJobInfo(P)
+    local hasJob = job and job.name and Bank.accounts[job.name] and (not BL.jobs or BL.jobs[job.name])
+    local onDuty = not BL.requireDuty or job and job.onduty
+    if hasJob and onDuty then as[1] = { value = job.name, label = Bank.accountName(job.name), presets = Prices.get(job.name) } end
+    if BL.personal ~= false then as[#as + 1] = { value = 'me', label = 'Me (' .. GetCharacterName(P) .. ')', presets = Prices.get('personal') } end
+    return as, hasJob and not onDuty and Bank.accountName(job.name) or nil, job
+end
+
 lib.callback.register('blaze_banking:server:billOptions', function(src)
     if not ownOn() then return false, 'Bills are turned off.' end
     local P = GetPlayerObject(src)
@@ -392,18 +402,11 @@ lib.callback.register('blaze_banking:server:billOptions', function(src)
         end
     end
     table.sort(targets, function(a, b) return a.dist < b.dist end)
-    local as = {}
-    local job = GetJobInfo(P)
-    local jobOk = job and job.name and Bank.accounts[job.name] and (not BL.jobs or BL.jobs[job.name])
-        and (not BL.requireDuty or job.onduty)
-    if jobOk then as[#as + 1] = { value = job.name, label = Bank.accountName(job.name), presets = Prices.get(job.name) } end
-    if BL.personal ~= false then as[#as + 1] = { value = 'me', label = 'Me (' .. GetCharacterName(P) .. ')', presets = Prices.get('personal') } end
+    local as, offDuty, job = billAs(P)
     if #as == 0 then
         if job and job.name and Bank.accounts[job.name] and BL.requireDuty and not job.onduty then return false, 'Go on duty to bill for your job.' end
         return false, 'You can\'t send bills.'
     end
-    -- off duty with the duty rule on: say why the job's price list isn't there
-    local offDuty = not jobOk and BL.requireDuty and job and not job.onduty and Bank.accounts[job.name] and Bank.accountName(job.name) or nil
     return { offDuty = offDuty, targets = targets, as = as, max = maxAmount(), maxLines = BL.maxLines or 8, dueDays = BL.dueDays or 3, maxDueDays = BL.maxDueDays or 14 }
 end)
 
@@ -445,7 +448,10 @@ lib.callback.register('blaze_banking:server:billMenu', function(src)
     if not cid or not ownOn() then return false end
     local business = {}
     for _, job in ipairs(businessJobs(src)) do business[#business + 1] = Bills.business(job, 40) end
-    return { open = Bills.openFor(cid), sent = Bills.sentBy(cid, 30), business = business, priceJobs = Prices.jobsFor(src) }
+    local as, offDuty = billAs(GetPlayerObject(src))
+    local billFor = {}
+    for i, a in ipairs(as) do billFor[i] = { value = a.value, label = a.label } end
+    return { billFor = billFor, offDuty = offDuty, open = Bills.openFor(cid), sent = Bills.sentBy(cid, 30), business = business, priceJobs = Prices.jobsFor(src) }
 end)
 
 lib.callback.register('blaze_banking:server:myBills', function(src)
