@@ -47,11 +47,13 @@ end
 
 --- src tried card row r at `where` ('an ATM', a shop name)
 function Stolen.tried(src, r, where)
-    if not A.enabled or A.provider == 'none' or not r or r.status ~= 'lost' then return end
+    if not r or r.status ~= 'lost' then return end
     if r.holder == Bank.cidOf(src) then return end -- their own card, found again
     local now = os.time()
     if last[r.id] and now - last[r.id] < (tonumber(A.cooldown) or 5) * 60 then return end
     last[r.id] = now
+    Logs.log('security', src, ('Tried a card reported lost or stolen at %s'):format(where), { { 'Card', r.id }, { 'Belongs to', r.holder_name } })
+    if not A.enabled or A.provider == 'none' then return end
     if math.random(1, 100) > (tonumber(A.chance) or 100) then return end
     local ped = GetPlayerPed(src)
     if not ped or ped == 0 then return end

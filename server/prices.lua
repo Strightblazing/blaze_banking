@@ -78,6 +78,7 @@ lib.callback.register('blaze_banking:server:savePrices', function(src, job, list
     if list == nil then
         MySQL.query.await('DELETE FROM blaze_bank_prices WHERE job = ?', { job })
         saved[job] = nil
+        Logs.log('prices', src, 'Price list put back to the starting one', { { 'List', labelOf(job) } })
         return true, 'Back to the starting price list.'
     end
     local clean, err = Prices.clean(list)
@@ -86,5 +87,6 @@ lib.callback.register('blaze_banking:server:savePrices', function(src, job, list
         ON DUPLICATE KEY UPDATE list = VALUES(list), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)]],
         { job, json.encode(clean), GetCharacterName(GetPlayerObject(src)), os.time() })
     saved[job] = clean
+    Logs.log('prices', src, 'Changed a price list', { { 'List', labelOf(job) }, { 'Items', #clean } })
     return true, 'Price list saved.'
 end)

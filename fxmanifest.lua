@@ -25,6 +25,7 @@ shared_scripts {
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/framework.lua',
+    'server/logs.lua',     -- ox_lib logger, Discord and console
     'server/settings.lua', -- settings changed in game (/bankadmin)
     'server/main.lua',     -- accounts, transactions, Renewed-Banking exports
     'server/economy.lua',  -- Blaze Economy (optional)
@@ -41,6 +42,7 @@ server_scripts {
     'server/wallet.lua',   -- wallet item (Config.wallet)
     'server/reset.lua',    -- /bankreset (admins)
     'server/admin.lua',    -- /bankadmin: players, department accounts, checks
+    'server/version.lua',  -- startup banner + version check
 }
 
 client_scripts {

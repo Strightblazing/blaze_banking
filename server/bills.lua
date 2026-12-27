@@ -143,6 +143,7 @@ function Bills.create(issuerSrc, payerCid, amount, reason, account, accountLabel
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]], { payerCid, GetNameByCid(payerCid), issuerCid, issuerName, account, accountLabel or Bank.accountName(account),
         amount, reason, os.time(), items and json.encode(items) or nil, note, due, opts.ref })
     if not id then return nil, 'Could not save the bill.' end
+    Logs.log('bill', issuerSrc, ('Bill #%d sent: %s'):format(id, money(amount)), { { 'To', GetNameByCid(payerCid) }, { 'Pays into', accountLabel or Bank.accountName(account) }, { 'For', reason }, { 'Note', note } })
     local payer = GetPlayerObjectFromID(payerCid)
     if payer then
         TriggerClientEvent('blaze_banking:client:billIn', GetSource(payer), { id = id, amount = amount, reason = reason, from = accountLabel or issuerName or 'Business',
@@ -181,6 +182,7 @@ function Bills.payOwn(src, id)
     if Bank.accounts[b.account] and Bank.societyLog then Bank.societyLog(b.account, cid, payerName, 'bill', b.amount, ('Bill #%d · %s'):format(b.id, b.reason or '')) end
     local issuer = b.issuer and GetPlayerObjectFromID(b.issuer)
     if issuer then Notify(GetSource(issuer), { description = ('%s paid bill #%d (%s).'):format(payerName, b.id, money(b.amount)), type = 'success' }) end
+    Logs.log('bill', src, ('Bill #%d paid: %s'):format(b.id, money(b.amount)), { { 'Paid to', label }, { 'For', b.reason } })
     TriggerEvent('blaze_banking:server:billPaid', { id = b.id, payer = cid, account = b.account, amount = b.amount, ref = b.ref })
     return true, ('Paid %s to %s.'):format(money(b.amount), label)
 end
@@ -225,6 +227,7 @@ function Bills.cancel(src, id)
     MySQL.update.await('UPDATE blaze_bank_bills SET status = ?, paid_at = ?, closed_by = ? WHERE id = ? AND status = ?', { 'cancelled', os.time(), P and GetCharacterName(P), b.id, 'open' })
     local payer = GetPlayerObjectFromID(b.payer)
     if payer then Notify(GetSource(payer), { description = ('Bill #%d from %s was cancelled.'):format(b.id, b.account_label or 'a business'), type = 'inform' }) end
+    Logs.log('bill', src, ('Bill #%d cancelled: %s'):format(b.id, money(b.amount)), { { 'Was for', b.payer_name }, { 'Reason', b.reason } })
     return true, 'Bill cancelled.'
 end
 

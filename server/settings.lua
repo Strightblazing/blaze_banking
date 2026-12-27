@@ -18,6 +18,7 @@ function Settings.log(src, what)
     local name = who(src)
     MySQL.insert('INSERT INTO blaze_bank_admin_log (name, what, created_at) VALUES (?, ?, ?)', { name:sub(1, 96), what:sub(1, 255), os.time() })
     print(('^6[blaze_banking]^7 Blaze Banking: %s · %s'):format(name, what))
+    Logs.log('admin', src, what)
 end
 
 CreateThread(function()

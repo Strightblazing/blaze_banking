@@ -268,6 +268,7 @@ lib.callback.register('blaze_banking:server:societyAction', function(src, job, n
     if not fn then return { ok = false, msg = 'Unknown action.' } end
     local ok, res, msg, extra = pcall(fn, src, job, type(d) == 'table' and d or {})
     if not ok then print(('^1[blaze_banking]^7 society %s: %s'):format(name, res)) return { ok = false, msg = 'Something went wrong.' } end
+    if res == true then Logs.society(src, job, name, type(d) == 'table' and d or {}, msg) end
     return { ok = res == true, msg = msg, extra = extra, society = Society.data(src, job) }
 end)
 

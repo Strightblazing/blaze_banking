@@ -234,6 +234,7 @@ lib.callback.register('blaze_banking:server:atmPin', function(src, id, pin)
         save(r)
         local left = C.maxWrongPin - r.wrong_pins
         if left <= 0 then
+            Logs.log('security', src, 'A card was locked after too many wrong PINs', { { 'Card', id }, { 'Belongs to', r.holder_name } })
             local owner = GetPlayerObjectFromID(r.holder)
             if owner then Notify(GetSource(owner), { description = ('Your card ·· %s was locked after %d wrong PINs.'):format(id:sub(-4), C.maxWrongPin), type = 'error' }) end
             return { ok = false, locked = true, msg = 'Card locked. The owner can unlock it in the bank app.' }

@@ -129,6 +129,16 @@ Settings.sections = {
         on('economy.transferFee', 'Transfer fee', 'On money sent to other people'),
         num('economy.transferCap', 'Most one transfer fee can be', 0, 1000000, '$'),
     } },
+    { id = 'logs', label = 'Logs', icon = 'clipboard-list', fields = {
+        on('logs.enabled', 'Logs', 'Discord needs blaze_banking_webhook in server.cfg'),
+        on('logs.console', 'Also in the server console'),
+        num('logs.minAmount', 'Smallest cash or transfer to log', 0, 100000000, '$', '0 = all of them'),
+        num('logs.bigAmount', 'Large amount', 0, 1000000000, '$', 'Gets its own line, also from other scripts. 0 = off'),
+        on('logs.events.cash', 'Deposits and withdrawals'), on('logs.events.transfer', 'Transfers'), on('logs.events.paycheck', 'Collected paychecks'),
+        on('logs.events.card', 'Cards'), on('logs.events.security', 'Lost, stolen and locked cards'), on('logs.events.bill', 'Bills'),
+        on('logs.events.society', 'Department: payroll, cards, ranks'), on('logs.events.account', 'Shared and savings accounts'), on('logs.events.prices', 'Price lists'),
+        on('logs.events.big', 'Large amounts'), on('logs.events.admin', 'What admins change'),
+    } },
     { id = 'names', label = 'Commands and item names', icon = 'terminal', fields = {
         field('command', 'bills.command', 'Send a bill', nil, { restart = true }),
         field('command', 'bills.payCommand', 'Your open bills', nil, { restart = true }),

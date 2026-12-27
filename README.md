@@ -178,7 +178,8 @@ The event `Renewed-Banking:client:openBankUI` still opens the bank.
   (on duty) or yourself, and send. They get a popup to pay now or later.
 - **Bills to pay:** yours, with due dates and overdue ones marked. Pay one, or all at once.
 - **Bills you sent:** with Remind (the payer gets a notice, once every `remindCooldown` minutes) and Cancel.
-- **Price list** (bosses): add, change, group and remove your job's prices in game. Saved in `blaze_bank_prices`.
+- **Price list** (bosses): add your own presets, and change, group, rename and remove them in game. No restart. Saved in `blaze_bank_prices`;
+  "Go back to the starting list" returns to `Config.bills.presets`. Admins can edit every job's list in `/bankadmin`.
 - **Your business's bills** (bosses, or everyone on the job with `businessView = 'all'`): open and overdue totals, paid
   this week, who billed what in the last 30 days, and every bill with Remind and Cancel.
 
@@ -225,6 +226,19 @@ If a script moves money without writing its own transaction, Blaze Banking waits
 "Withdrawal · <reason>" with the script's name (for example *By Boss menu*). Pass a reason as the third argument of
 `addAccountMoney` / `removeAccountMoney` to have it shown, and the player's server id as the fourth to show who did it.
 Clicking a transaction opens its details: who did it (with their rank), the reason, from / to, the script and the time. `Config.autoHistory = false` turns this off.
+
+## Logs
+
+Who did what with the bank: cash, transfers, collected paychecks, cards, stolen and locked cards, bills, price lists, department money (payroll,
+bonuses, cards, ranks), accounts, large amounts and everything admins change. They go to the ox_lib logger, Discord and / or the console
+(`Config.logs`). For Discord put the webhook in **server.cfg**, never in config.lua:
+
+```cfg
+set blaze_banking_webhook "https://discord.com/api/webhooks/..."
+```
+
+It turns on by itself once that's set. `/banklog` (admins) sends a test. Choose what gets logged, the smallest amount (`minAmount`) and what counts
+as large (`bigAmount`) in `/bankadmin` > Settings > Logs. PINs and signatures are never logged.
 
 ## Config
 

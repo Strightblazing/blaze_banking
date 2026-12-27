@@ -9,6 +9,8 @@ A new look, a real ATM, paper paychecks, and the whole bank set up in game.
   an overview and an admin history. Changes work at once and are saved in the database. Settings can be copied to another server.
 - **Branches from `config.lua`** can be moved, changed or turned off in game.
 - **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
+- **Startup banner:** the server console shows the Blaze Scriptworks logo with your version, bank and account count, and says when an update is
+  out (`Config.versionCheck`).
 
 ### Look
 - **Pick your bank:** `Config.bank` = `fleeca`, `maze`, `lombank`, `pacific`, `blaine` or `liberty`. It sets the name, colours and mark in
@@ -42,9 +44,18 @@ A new look, a real ATM, paper paychecks, and the whole bank set up in game.
 - Paychecks say what they're for ("Operational payroll", `Config.paychecks.memo` and `memos` per job).
 
 ### Bills
-- **/bill:** picking someone opens your price list, sorted into groups. Tap items to add them, tap again for one more; long lists have a search.
-- **Price lists in game:** bosses add, change, group and remove their job's prices in `/bill` > Price list (`Config.bills.priceEditor`).
-  The lists in `Config.bills.presets` are the starting point.
+- **/bill is a full ox_lib menu:** send a bill, pay yours, see what you sent (remind or cancel) and, for bosses, the business's bills and who
+  billed what.
+- **Presets:** picking someone opens your job's price list, sorted into groups. Tap an item to add it, tap again for one more. Long lists have a
+  search, and there's a line for something not on the list.
+- **Build the bill:** change quantity and price, add a note, set a due date, and bill as your job or as yourself. You see the total before it goes.
+- **Add your own presets in game:** bosses open `/bill` > price list to add, change, group, rename and remove items. No file editing and no
+  restart. They can go back to the starting list (`Config.bills.presets`) any time. Admins can edit every job's list in `/bankadmin`.
+
+### Logs
+- **Discord, ox_lib logger or console:** cash, transfers, paychecks, cards, stolen and locked cards, bills, price lists, department money, large
+  amounts and everything admins change, with who did it. Put `set blaze_banking_webhook "..."` in server.cfg, then try `/banklog`.
+  Choose what gets logged in `/bankadmin` > Settings > Logs (`Config.logs`). PINs and signatures are never logged.
 
 ### Department money
 - **Who can touch the money:** switches per rank, and withdrawing is Not allowed, Daily limit or No limit instead of 0 and -1. Change
@@ -57,7 +68,7 @@ A new look, a real ATM, paper paychecks, and the whole bank set up in game.
 ### Changed
 - **/bankcreator is gone:** `/bankadmin` > ATMs and branches does the same. Everything you placed stays.
 - The default bank is now Fleeca instead of Blaze Banking.
-- `Config.creator` no longer has `enabled`, `command` and `group`. New in `config.lua`: `admin`, `bank`, `banks`, `colors`, `reset`, `cards.designs`,
+- `Config.creator` no longer has `enabled`, `command` and `group`. New in `config.lua`: `logs`, `versionCheck`, `admin`, `bank`, `banks`, `colors`, `reset`, `cards.designs`,
   `cards.openingDeposit`, `cards.deptLooks`, `cards.stolenAlert`, `atm.sounds`, `atm.portraits`, `atm.extraModels`, `bills.priceEditor` and four `paychecks` options.
 
 ## 1.4.0 (2026-12-21)

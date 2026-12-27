@@ -172,6 +172,24 @@ Config = {
     -- (boss menu, shops, other scripts). false = only what scripts write themselves, like Renewed-Banking.
     autoHistory = true,
 
+    -- On start, look on GitHub for a newer version and say so in the server console.
+    versionCheck = true,
+
+    ---------------------------------------------------------------------------
+    -- Logs: ox_lib logger, Discord and / or the console. For Discord put the webhook in server.cfg, never in this file:
+    --   set blaze_banking_webhook "https://discord.com/api/webhooks/..."
+    -- PINs and signatures are never logged. /banklog sends a test (admins).
+    ---------------------------------------------------------------------------
+    logs = {
+        enabled = true,
+        oxLogger = true,
+        console = false,
+        discord = { enabled = 'auto', convar = 'blaze_banking_webhook', name = 'Blaze Banking', intervalSeconds = 3 }, -- 'auto' = on once the webhook is set
+        minAmount = 1000,   -- deposits, withdrawals and transfers under this aren't logged. 0 = log all of them
+        bigAmount = 50000,  -- anything this big gets its own line, also when another script moved it. 0 = off
+        events = { cash = true, transfer = true, paycheck = true, card = true, security = true, bill = true, society = true, account = true, prices = true, big = true, admin = true },
+    },
+
     bills = {
         enabled = true,
         own = true,              -- our own bills (false = only bs_billing)

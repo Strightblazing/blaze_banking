@@ -54,6 +54,7 @@ lib.callback.register('blaze_banking:server:action', function(src, name, data)
         print(('^1[blaze_banking]^7 action %s failed: %s'):format(name, res))
         return { ok = false, msg = 'Something went wrong.' }
     end
+    if res == true then Logs.app(src, name, type(data) == 'table' and data or {}, msg, extra) end
     return { ok = res == true, msg = msg, extra = extra, data = res == true and Bank.getData(src) or nil }
 end)
 

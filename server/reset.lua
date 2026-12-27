@@ -62,5 +62,6 @@ lib.addCommand(R.command or 'bankreset', { help = 'Reset a character\'s cards an
     if not P then return Notify(src, { description = 'That player has no character loaded.', type = 'error' }) end
     if not lib.callback.await('blaze_banking:client:confirmReset', src, GetCharacterName(P)) then return end
     local ok, msg = reset(target, GetPlayerName(src))
+    if ok then Logs.log('admin', src, ('Cleared the cards and bank history of %s'):format(GetCharacterName(P))) end
     Notify(src, { description = msg, type = ok and 'success' or 'error', duration = 8000 })
 end)

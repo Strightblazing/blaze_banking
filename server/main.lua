@@ -592,9 +592,4 @@ lib.addCommand('givecash', {
     end
 end)
 
-CreateThread(function()
-    Settings.wait()
-    log(('started · %s'):format(Config.bankName))
-end)
-
 Bank.addMember, Bank.removeMember, Bank.rename = addAccountMember, removeAccountMember, updateAccountName
