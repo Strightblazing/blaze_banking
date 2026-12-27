@@ -10,6 +10,8 @@
   is in `Config.cards.deptLooks`.
 - **Stolen cards:** when someone else tries a card that was reported lost or stolen, there is a chance the police get a call
   (`Config.cards.stolenAlert`: cd_dispatch, sd-alerts, ps-dispatch or a notification).
+- **New ATM:** a real machine with a screen and side buttons, a metal keypad (or your keyboard), a slot your card slides into,
+  cash from the shutter and a printed receipt. Amounts are typed on the keypad. Sounds: `Config.atm.sounds`.
 - **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
 - A card fee is given back when the card could not be made, and the old card is only cancelled once the new one exists.
 

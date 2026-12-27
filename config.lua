@@ -63,6 +63,7 @@ Config = {
 
     atm = {
         fee = 0, -- flat fee per ATM withdrawal (0 = free)
+        sounds = true, -- key beeps and the cash motor (only the player at the ATM hears them)
         models = {
             `prop_atm_01`,
             `prop_atm_02`,

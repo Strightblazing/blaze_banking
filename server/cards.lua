@@ -206,7 +206,7 @@ lib.callback.register('blaze_banking:server:atmCards', function(src)
                 design = r.design or DESIGNS[1].id, look = r.kind == 'dept' and Cards.look(r.account) or nil }
         end
     end
-    return { cards = list, requireCard = Cards.on() and C.requireCardAtAtm }
+    return { cards = list, requireCard = Cards.on() and C.requireCardAtAtm, sounds = Config.atm.sounds ~= false, bankName = Config.bankName }
 end)
 
 --- A blocked card was put in an ATM (the screen refuses it before the PIN): only matters when it was reported stolen

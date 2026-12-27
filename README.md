@@ -15,6 +15,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 |---|---|
 | **Bank app** | Overview with a 14-day in / out chart, Activity with filters and search, Transfers, Accounts and members. Opens at a bank branch. |
 | **Debit cards** | A card is an item (`blaze_bankcard`). ATMs need a card and its 4-digit PIN. Players pick a design, put cash in on their first card and hold to make it. Freeze, report lost, change the PIN and set a daily ATM limit in the app. 3 wrong PINs lock it. The first card for an account is free. |
+| **ATM** | A machine with side buttons, a keypad, a card slot, cash and a receipt. Fast cash, any amount up to the card's daily limit, and deposits. `Config.atm`: fee, sounds, ATM props. |
 | **Stolen card alert** | Someone else tries a card reported lost or stolen: a chance the police get a call (`Config.cards.stolenAlert`). |
 | **Department cards** | Bosses issue cards (`blaze_deptcard`) that charge the society account. Each one has a weekly limit and a list of places it works (fuel, pharmacy, ...). No cash, no transfers. The card shows the job's own label and artwork. It stops working when its holder leaves the job. |
 | **Pay stubs** | Every paycheck, payroll run and bonus gets a stub with gross, income tax and net. A stub can be printed as an item (`blaze_paystub`). |

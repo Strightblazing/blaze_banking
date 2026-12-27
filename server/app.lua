@@ -29,7 +29,7 @@ function Bank.getData(src)
         features = {
             cards = Cards.on(), stubs = Config.paystubs.enabled, savings = Config.savings.enabled,
             recurring = Config.recurring.enabled, bills = Config.bills.enabled ~= false and (Config.bills.own ~= false or GetResourceState('bs_billing') == 'started'),
-            printStub = ItemExists(Config.paystubs.printItem), canCreate = s.canCreate == true,
+            printStub = ItemExists(Config.paystubs.printItem), canCreate = s.canCreate == true, atmSounds = Config.atm.sounds ~= false,
         },
         categories = Config.cards.categories,
     }

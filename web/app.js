@@ -8,7 +8,7 @@ const toastEl = document.getElementById('toast');
 
 const S = {
   view: null, data: null, tab: 'overview', filter: 'all', q: '', acctFilter: 'all', stub: 0, card: 0, acct: null,
-  members: {}, soc: null, socTab: 'funds', payMode: 'all', payroll: {}, city: null, atm: null, atmCard: null, pin: '', atmMsg: '',
+  members: {}, soc: null, socTab: 'funds', payMode: 'all', payroll: {}, city: null, atm: null, atmCard: null, pin: '',
   form: {}, fromSociety: false, currency: 'USD', busy: false,
 };
 
@@ -106,6 +106,7 @@ function close() {
   root.classList.add('hidden');
   S.view = null;
   Cards.reset();
+  Atm.reset();
   lastScreen = null;
   post('close');
 }
@@ -162,8 +163,7 @@ function render() {
 
 function draw() {
   root.classList.remove('hidden');
-  if (S.view === 'atmCards') return renderAtmCards();
-  if (S.view === 'atm') return renderAtm();
+  if (S.view === 'atmCards' || S.view === 'atm') return Atm.draw();
   const nav = S.view === 'society' ? socNav() : S.view === 'cityOnly' ? cityNav() : bankNav();
   let body = '';
   if (S.view === 'society') body = renderSociety();
@@ -657,55 +657,7 @@ function vPayroll(s) {
         <button class="btn pri" data-a="runPayroll"${n ? '' : ' disabled'}>Pay ${n} ${n === 1 ? 'person' : 'people'}</button></section></div></div>`;
 }
 
-/* ---------- ATM ---------- */
-function renderAtmCards() {
-  const a = S.atm || { cards: [] };
-  const screen = S.atmCard
-    ? `<div style="flex:1;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center"><div class="s13 muted">${esc(S.atmCard.name)} · ${esc(S.atmCard.account)}</div><h1 style="margin:0;font-size:26px">Enter your PIN</h1>
-        <div class="dots">${[0, 1, 2, 3].map((i) => `<i class="${i < S.pin.length ? 'f' : ''}"></i>`).join('')}</div><div class="s13 ${S.atmMsg ? 'out' : 'faint'}">${esc(S.atmMsg || 'Wrong PINs lock the card until its owner unlocks it')}</div>
-        <button class="opt" style="text-align:center;min-width:200px" data-a="atmEject">Take card</button></div>`
-    : `<h1 style="margin:0;font-size:26px">Insert a card</h1><div class="s13 muted">Cards in your pockets. Each one opens its own account with its PIN.</div>
-        ${a.cards.map((c) => `<button class="opt" data-a="atmInsert" data-v="${esc(c.id)}" style="display:flex;align-items:center;gap:16px"${c.blocked ? ' aria-describedby="b' + esc(c.id) + '"' : ''}>${Cards.mini(c)}
-          <span class="grow"><span style="display:block">${esc(c.name)}</span><span class="small faint" style="display:block;font-weight:400">${esc(c.holder)} · ${esc(c.account)}</span></span><span class="small ${c.blocked ? 'out' : 'in'}" id="b${esc(c.id)}">${esc(c.blocked ? (c.kind === 'dept' ? 'No cash' : 'Blocked') : 'Ready')}</span></button>`).join('') || '<div class="card faint">You have no bank card. Order one at a bank branch.</div>'}`;
-  root.innerHTML = atmShell(screen, S.atmCard ? `Read ${S.atmCard.name} · PIN required` : 'Waiting for a card');
-}
-
-function atmShell(screen, reader) {
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'];
-  return `<div class="atm fade"><div class="screen"><div class="between"><div class="num" style="font-size:18px;font-weight:700">${esc(D().bankName || 'Blaze Banking')} ATM</div><button class="iconbtn" data-a="close" aria-label="Close">${ico('close', 18, 2)}</button></div>${screen}</div>
-    <div class="pad"><div class="card" style="padding:18px;border-radius:18px"><div class="label">Card reader</div><div style="font-size:14px;margin-top:6px">${esc(reader)}</div></div>
-      <div class="keys">${keys.map((k) => `<button class="key num" data-a="key" data-v="${k}" aria-label="${k === 'C' ? 'Clear' : k === 'OK' ? 'Confirm' : 'Digit ' + k}" style="color:${k === 'C' ? 'var(--emberSoft)' : k === 'OK' ? 'var(--in)' : 'var(--text)'}">${k}</button>`).join('')}</div>
-      <div class="small faint" style="padding:0 4px">Type with your keyboard or the keypad.</div></div></div>`;
-}
-
-function renderAtm() {
-  const acc = accounts()[0] || {};
-  const eco = D().economy || {};
-  const card = acc.card;
-  const quick = [100, 250, 500, 1000];
-  const screen = `<div class="hero" style="padding:18px 20px;gap:4px"><div class="s13" style="color:#D9B9A4">${esc(acctLabel(acc))}${card ? ' · card ·· ' + esc(card.last4) : ''}</div><div class="num" style="font-size:36px;font-weight:600">${fmt(acc.balance)}</div>
-      ${card ? `<div class="small" style="color:#D9B9A4">${fmt(card.left)} of today's ${fmt(card.limit)} ATM limit left${eco.atmFee ? ` · fee ${fmt(eco.atmFee)}` : ''}</div>` : eco.atmFee ? `<div class="small" style="color:#D9B9A4">Fee ${fmt(eco.atmFee)} per withdrawal</div>` : ''}</div>
-    <div class="label">Fast cash</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">${quick.map((q) => `<button class="opt num" style="text-align:center" data-a="atmCash" data-v="${q}"${card && q > card.left ? ' disabled' : ''}>${fmt(q)}</button>`).join('')}</div>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><button class="opt" data-a="withdraw" data-v="${esc(acc.id)}">Other amount</button><button class="opt" data-a="deposit" data-v="${esc(acc.id)}">Deposit cash</button>
-      <button class="opt" data-a="close">${card ? 'Take card' : 'Done'}</button><div class="card" style="display:flex;align-items:center;font-size:13px;color:var(--faint)">Cash on hand ${fmt((D().player || {}).cash)}</div></div>`;
-  root.innerHTML = atmShell(screen, card ? `Card ${card.id} · PIN OK` : 'Signed in');
-}
-
-async function atmKey(k) {
-  if (S.view !== 'atmCards' || !S.atmCard) return;
-  if (k === 'C') { S.pin = ''; S.atmMsg = ''; return render(); }
-  if (k === 'OK') return;
-  if (S.pin.length >= 4) return;
-  S.pin += k;
-  render();
-  if (S.pin.length === 4) {
-    const res = await post('atmPin', { id: S.atmCard.id, pin: S.pin });
-    S.pin = '';
-    if (res && res.ok) { S.data = res.data; S.view = 'atm'; S.atmMsg = ''; }
-    else { S.atmMsg = (res && res.msg) || 'Wrong PIN.'; if (res && res.locked) { S.atmCard = null; S.atm = await post('atmCards'); } }
-    render();
-  }
-}
+/* ---------- ATM: web/atm.js ---------- */
 
 /* ---------- events ---------- */
 const amountModal = (title, onOk, extra = []) => modal({ title, fields: [{ name: 'amount', label: 'Amount', type: 'number', mode: 'numeric' }, ...extra], onSubmit: (v) => onOk(v) });
@@ -779,10 +731,6 @@ const H = {
     const bonus = S.payMode === 'bonus';
     modal({ title: `${bonus ? 'Bonus' : 'Pay'} ${fmt(amount)} to ${m.name}?`, confirm: bonus ? 'Pay bonus' : 'Pay', onSubmit: () => (bonus ? socAct('bonus', { cid, amount, note: S.form.payNote }) : socAct('payroll', { lines: [{ cid, amount }], note: S.form.payNote })).then((r) => { if (r && r.ok) { S.form.payAmount = ''; S.form.payNote = ''; render(); } }) });
   },
-  atmInsert: (el) => { const c = S.atm.cards.find((x) => x.id === el.dataset.v); if (c.blocked) { post('atmTried', { id: c.id }); return toast(c.blocked, false); } S.atmCard = c; S.pin = ''; S.atmMsg = ''; render(); },
-  atmEject: () => { S.atmCard = null; S.pin = ''; render(); },
-  key: (el) => atmKey(el.dataset.v),
-  atmCash: (el) => act('withdraw', { account: accounts()[0].id, amount: +el.dataset.v }),
 };
 
 root.addEventListener('click', (e) => {
@@ -826,19 +774,17 @@ function rerenderKeepFocus(id) {
 document.addEventListener('keydown', (e) => {
   if (!S.view) return;
   if (e.key === 'Escape') { if (modalEl.innerHTML) modalEl.innerHTML = ''; else close(); return; }
-  if (S.view === 'atmCards' && S.atmCard && !modalEl.innerHTML) {
-    if (/^\d$/.test(e.key)) atmKey(e.key);
-    else if (e.key === 'Backspace') { S.pin = S.pin.slice(0, -1); render(); }
-  }
+  if (S.view === 'atmCards' || S.view === 'atm') Atm.key(e);
 });
 
 window.addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.action === 'locale') { S.currency = (m.data && m.data.currency) || 'USD'; return; }
   Cards.reset();
+  Atm.reset();
   S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.sq = ''; S.sfilter = 'all'; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
   if (m.action === 'open') { S.data = m.data; S.view = m.data && m.data.atm ? 'atm' : 'bank'; S.tab = 'overview'; }
-  else if (m.action === 'openAtm') { S.atm = m.data; S.atmCard = null; S.pin = ''; S.atmMsg = ''; S.view = 'atmCards'; S.data = S.data || { bankName: 'Blaze Banking' }; }
+  else if (m.action === 'openAtm') { S.atm = m.data; S.view = 'atmCards'; S.data = { bankName: (m.data && m.data.bankName) || 'Blaze Banking' }; }
   else if (m.action === 'openSociety') { S.soc = m.data; S.view = 'society'; S.socTab = (m.data && m.data.openTab) || 'funds'; S.data = S.data || { bankName: 'Blaze Banking' }; }
   else if (m.action === 'openCity') { S.city = m.data; S.view = 'cityOnly'; S.data = S.data || { bankName: 'Blaze Banking' }; }
   else return;
@@ -857,9 +803,12 @@ const Mock = {
     if (name === 'society') return Mock.soc();
     if (name === 'societyAction' && body.name === 'issueCard') return { ok: true, msg: 'Card issued (preview).', extra: { id: 'AMBU-D-0944' }, society: Mock.soc() };
     if (name === 'societyAction') return { ok: true, msg: 'Done (preview).', society: Mock.soc() };
+    if (name === 'atmPin' && body.pin === '0000') return { ok: false, msg: 'Wrong PIN. 2 tries left.' };
+    if (name === 'atmPin' && body.pin === '9999') return { ok: false, locked: true, msg: 'Card locked. The owner can unlock it in the bank app.' };
     if (name === 'atmPin') return { ok: true, data: { ...Mock.data(), atm: true, accounts: [{ ...Mock.data().accounts[0], card: { id: 'BLZ-C-4821', last4: '4821', limit: 5000, left: 4700 } }] } };
     if (name === 'atmCards') return Mock.atm();
     if (name === 'action') {
+      if (S.view === 'atm') { const x = JSON.parse(JSON.stringify(S.data)), out = body.name === 'withdraw', n = +body.data.amount; if (n === 13) return { ok: false, msg: 'Refused (preview, $13).' }; x.accounts[0].balance += out ? -n : n; x.player.cash += out ? n : -n; if (out && x.accounts[0].card) x.accounts[0].card.left -= n; return { ok: true, msg: '', data: x }; }
       if (body.name === 'orderCard') { const first = !!Mock.first; if (body.data.pin === '0000') return { ok: false, msg: 'Refused (preview, PIN 0000).' }; Mock.first = false; Mock.made = body.data.design; return { ok: true, msg: 'Card issued.', extra: { id: 'BLZ-C-4821', last4: '4821', first, deposit: body.data.deposit }, data: Mock.data() }; }
       if (body.name === 'previewTransfer') return { ok: true, extra: { label: 'Mara Quinn', fee: Math.min(5000, Math.round((+body.data.amount || 0) * 0.01)) } };
       if (body.name === 'getMembers') return { ok: true, extra: { canManage: true, members: [{ cid: 'ABC12345', name: 'Alex Rivera', owner: true, deposit: true, withdraw: true }, { cid: 'QRS55555', name: 'Mara Quinn', deposit: true, withdraw: false }] } };

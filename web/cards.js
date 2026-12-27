@@ -477,6 +477,7 @@ window.Cards = {
   wide: () => (S.view === 'bank' && S.tab === 'cards' && !D().atm && mineOrder()) || (S.view === 'society' && S.socTab === 'cards'),
   mount: () => { hold = null; if ($('bcPile')) mountMine(); else if ($('bcAcc')) mountOrder(); else if ($('bcStage')) mountDept(); },
   reset: () => { O = null; F = null; made = null; hold = null; wOn = false; S.cardMode = null; },
-  mini: (c) => `<span class="bc-mini bc-atm">${front({ face: c.kind === 'dept' ? c.look : c.design, dept: c.kind === 'dept', title: '', name: '' })}</span>`,
+  /* the front of a card, for the ATM */
+  face: (c) => front({ face: c.kind === 'dept' ? c.look : c.design, dept: c.kind === 'dept', title: c.kind === 'dept' ? c.account || '' : D().bankName || 'Blaze Banking', last: c.last4, name: c.holder || '' }),
 };
 })();

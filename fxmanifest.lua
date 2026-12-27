@@ -53,6 +53,7 @@ files {
     'web/style.css',
     'web/app.js',
     'web/cards.js',
+    'web/atm.js',
     'locales/*.json',
 }
 
