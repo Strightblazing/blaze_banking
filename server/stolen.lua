@@ -1,6 +1,6 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
 -- A card reported lost or stolen is tried by someone who isn't its holder: a chance the police get a call.
--- Config.cards.stolenAlert
+-- Config.cards.stolenAlert. Below it: too much cash at an ATM, Config.atm.bigDeposit
 Stolen = {}
 local A = Config.cards.stolenAlert or { enabled = false }
 local last = {} -- [card id] = os.time() of the last try that counted
@@ -9,8 +9,9 @@ local function use(name)
     return (A.provider == nil or A.provider == 'auto' or A.provider == name) and GetResourceState(name) == 'started'
 end
 
-local function send(coords, message)
-    local title, code, jobs = A.title or 'Stolen bank card used', A.code or '10-90', A.jobs or { 'police' }
+--- Tell the police, with whatever dispatch script runs. Who gets it and what sends it are the same for every alert from the bank
+function Stolen.dispatch(coords, message, title, code, codeName)
+    local jobs = A.jobs or { 'police' }
     if use('cd_dispatch') then
         TriggerClientEvent('cd_dispatch:AddNotification', -1, {
             job_table = jobs, coords = coords, title = ('%s - %s'):format(code, title), message = message,
@@ -27,7 +28,7 @@ local function send(coords, message)
         if ok and id then return end
     end
     if use('ps-dispatch') then
-        TriggerEvent('ps-dispatch:server:notify', { message = title, codeName = 'blaze_stolen_card', code = code, icon = 'fas fa-credit-card',
+        TriggerEvent('ps-dispatch:server:notify', { message = title, codeName = codeName, code = code, icon = 'fas fa-credit-card',
             priority = 2, coords = coords, information = message, jobs = jobs,
             alert = { radius = 0, sprite = 161, color = 1, scale = 1.0, length = 3, flash = false } })
         return
@@ -57,5 +58,39 @@ function Stolen.tried(src, r, where)
     if math.random(1, 100) > (tonumber(A.chance) or 100) then return end
     local ped = GetPlayerPed(src)
     if not ped or ped == 0 then return end
-    send(GetEntityCoords(ped), ('A bank card reported stolen was tried at %s. Card ending %s, belongs to %s.'):format(where, r.id:sub(-4), r.holder_name or 'unknown'))
+    Stolen.dispatch(GetEntityCoords(ped), ('A bank card reported stolen was tried at %s. Card ending %s, belongs to %s.'):format(where, r.id:sub(-4), r.holder_name or 'unknown'), A.title or 'Stolen bank card used', A.code or '10-90', 'blaze_stolen_card')
+end
+
+---------------------------------------------------------------------------
+-- Too much cash for an ATM: refused with a warning, and the police hear about someone who keeps trying. Config.atm.bigDeposit
+---------------------------------------------------------------------------
+local tries = {}   -- [cid] = { n, at }
+local alerted = {} -- [cid] = os.time() of the last call
+
+--- Is this too much? Returns nil when it's fine, else the message for the screen and { big = true, try, reported }
+function Stolen.bigDeposit(src, amount)
+    local C = Config.atm.bigDeposit or {}
+    local max = tonumber(C.max) or 0
+    if not C.enabled or max <= 0 or amount <= max then return end
+    local cid, now = Bank.cidOf(src), os.time()
+    local t = tries[cid]
+    if not t or now - t.at > (tonumber(C.forget) or 10) * 60 then t = { n = 0 } end
+    t.n, t.at = t.n + 1, now
+    tries[cid] = t
+    local limit = Bank.money(max)
+    local need = math.max(1, tonumber(C.tries) or 3)
+    if t.n < need then
+        local last = C.alert ~= false and t.n == need - 1
+        return ('This ATM takes up to %s at a time. Go to a bank for more.%s'):format(limit, last and ' Try again and it gets reported.' or ''), { big = true, try = t.n }
+    end
+    tries[cid] = nil
+    Logs.log('security', src, 'Kept trying to deposit a lot of cash at an ATM', { { 'Amount', Bank.money(amount) }, { 'Tries', need } })
+    local ped = GetPlayerPed(src)
+    local quiet = alerted[cid] and now - alerted[cid] < (tonumber(C.cooldown) or 10) * 60
+    if C.alert == false or A.provider == 'none' or quiet or not ped or ped == 0 then
+        return ('This ATM takes up to %s at a time. Go to a bank for more.'):format(limit), { big = true, try = need }
+    end
+    alerted[cid] = now
+    Stolen.dispatch(GetEntityCoords(ped), ('Someone keeps trying to deposit a large amount of cash at an ATM: %s.'):format(Bank.money(amount)), C.title or 'Large cash deposit at an ATM', C.code or '10-66', 'blaze_big_deposit')
+    return ('This ATM takes up to %s at a time. The police were told.'):format(limit), { big = true, try = need, reported = true }
 end

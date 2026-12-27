@@ -85,6 +85,18 @@ Config = {
 
     atm = {
         fee = 0, -- flat fee per ATM withdrawal (0 = free)
+        -- Too much cash for an ATM: it's refused with a warning to go to a bank. Whoever keeps trying gets reported to the police.
+        -- What sends the call and who gets it: cards.stolenAlert.provider and jobs above.
+        bigDeposit = {
+            enabled = true,
+            max = 10000,         -- the most cash an ATM takes at a time. Banks have no limit
+            alert = true,        -- tell the police (false = only refuse it)
+            tries = 3,           -- on which try
+            forget = 10,         -- minutes without trying before the count starts again
+            cooldown = 10,       -- minutes before the same person can set off another call
+            code = '10-66',
+            title = 'Large cash deposit at an ATM',
+        },
         sounds = true, -- key beeps and the cash motor (only the player at the ATM hears them)
         -- Who is on the banknotes. The game photographs the character itself, so any ped model works. false = drawn stand-ins.
         portraits = {

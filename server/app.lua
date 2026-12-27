@@ -141,6 +141,10 @@ Actions.deposit = function(src, data)
     if not a or not a.deposit then return false, 'You can\'t deposit into this account.' end
     if not atmCheck(src, account) then return false, 'This card is for another account.' end
     local cid, P = cidOf(src)
+    if (Sessions[src] or {}).atm and (GetFunds(P).cash or 0) >= amount then
+        local why, extra = Stolen.bigDeposit(src, amount)
+        if why then return false, why, extra end
+    end
     local name = GetCharacterName(P)
     local text = note(data.note, ('%s deposited %s'):format(name, money(amount)))
     if not RemoveMoney(P, amount, 'cash', 'bank deposit') then return false, locale('not_enough_money') end

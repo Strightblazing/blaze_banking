@@ -449,3 +449,6 @@ input,select,textarea{font-family:inherit}
 .am-stk b{position:absolute;left:62px;top:0;width:70px;display:flex;align-items:flex-start;justify-content:center;padding-top:31px;background:linear-gradient(90deg,#0002,#fff3 20%,#0000 60%,#0002),#E9D9A6;color:#4b3a10;font-size:14px;font-weight:700;box-shadow:0 0 2px #0008}
 .am-feed{position:absolute;left:0;top:484px;width:980px;height:260px;overflow:hidden;z-index:5;pointer-events:none;perspective:700px;perspective-origin:522px 20px}.am-feed>i{position:absolute;left:0;top:0;width:194px;height:82.7px}
 @media(prefers-reduced-motion:reduce){.am-arr,.am-eat .am-gob{animation:none!important}.am-pile{transition:none!important}}
+/* the ATM's warning about too much cash */
+.am-warn{width:38px;height:34px;margin-bottom:5px;display:grid;place-items:end center;background:#A62A12;color:#fff;clip-path:polygon(50% 0,100% 100%,0 100%)}.am-warn b{font-size:21px;line-height:25px}.am-rep{animation:amblink .3s steps(2) 6 alternate}[data-mode=warn] .am-head{height:146px}[data-mode=warn] .am-head h1{font-size:24px}[data-mode=warn] .am-opts{gap:3px 40px}
+@media(prefers-reduced-motion:reduce){.am-rep{animation:none}}

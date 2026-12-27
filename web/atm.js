@@ -31,6 +31,7 @@ function tone(freq, ms, vol = 0.04, type = 'square', delay = 0) {
 }
 const beep = () => tone(1180, 70);
 const nope = () => { tone(240, 160); tone(200, 220, 0.04, 'square', 170); };
+const alarm = (loud) => { for (let i = 0; i < (loud ? 6 : 3); i++) tone(i % 2 ? 660 : 880, 150, 0.05, 'square', i * 170); };
 const whirr = (ms) => { for (let i = 0; i < ms / 55; i++) tone(90 + (i % 2) * 34, 50, 0.05, 'sawtooth', i * 55); };
 
 /* ---------- the machine ---------- */
@@ -94,6 +95,7 @@ function draw() {
     return screen(`<h1>${out ? 'How much cash?' : 'How much to put in?'}</h1><div class="am-amt num">${A.typed ? fmt(n) : '$0'}</div><p class="${A.msg || over ? 'am-bad' : ''}">${esc(A.msg || (over ? (out ? `The most you can take is ${fmt(top)}.` : `You have ${fmt(top)} in cash.`) : out ? `Up to ${fmt(top)}. Type it on the keypad.` : `You have ${fmt(top)}. Pick or type an amount.`))}</p>`,
       { ...(out ? {} : Object.fromEntries([100, 500, 1000].map((v, i) => ['l' + i, [fmt(v), 'set:' + v, v > top]]))), l3: [out ? `Most: ${fmt(top)}` : `All: ${fmt(top)}`, 'max', top < 1], r2: [out ? 'Confirm' : 'Insert cash', 'confirm', !n || over], r3: ['Back', 'menu'] });
   }
+  if (m === 'warn') return screen(`<div class="am-warn${A.warn.reported ? ' am-rep' : ''}"><b>!</b></div><h1>${A.warn.reported ? 'This was reported' : 'That is a lot of cash'}</h1><p class="am-bad">${esc(A.msg)}</p>`, { r2: ['Other amount', 'in'], r3: [outWord(), 'eject'] });
   if (m === 'done') return screen(big(!A.last.took ? 'Take your cash' : A.last.out ? 'Anything else?' : 'Cash received', `${fmt(A.last.n)} ${A.last.out ? 'out' : 'in'}. Your balance is ${fmt(acc().balance)}.`), { r2: ['Something else', 'menu'], r3: [outWord(), 'eject'] });
   const a = acc(), c = a.card, can = most();
   screen(`<small>${esc(acctLabel(a))}${c ? ` · card ending ${esc(c.last4)}` : ''}</small><div class="am-bal num">${fmt(a.balance)}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || [c ? `${fmt(c.left)} left of today’s ${fmt(c.limit)} limit` : '', fee() ? `${fmt(fee())} fee per withdrawal` : ''].filter(Boolean).join(' · ') || 'What would you like to do?')}</p>`,
@@ -203,7 +205,7 @@ function press(k) {
   if (k === 'close') return close();
   if (!A || A.busy) return;
   beep();
-  if (k === 'cancel') return A.mode === 'out' || A.mode === 'in' ? run('menu') : run('eject');
+  if (k === 'cancel') return A.mode === 'warn' || A.mode === 'out' || A.mode === 'in' ? run('menu') : run('eject');
   if (A.mode === 'pin') {
     if (k === 'clear') { S.pin = ''; A.msg = ''; return draw(); }
     if (/^\d$/.test(k) && S.pin.length < 4) { S.pin += k; A.msg = ''; draw(); if (S.pin.length === 4) checkPin(); }
@@ -253,6 +255,7 @@ async function move(out, n) {
   A.busy = true; A.mode = 'wait'; A.putting = out ? 0 : n; draw();
   const res = await post('action', { name: out ? 'withdraw' : 'deposit', data: { account: acc().id, amount: n } });
   if (!shown(el)) return;
+  if (res && res.extra && res.extra.big) { alarm(res.extra.reported); A.busy = false; A.putting = 0; A.warn = res.extra; A.mode = 'warn'; A.msg = res.msg; return draw(); }
   if (!res || !res.ok) { nope(); A.busy = false; A.putting = 0; A.mode = back; A.msg = (res && res.msg) || 'No answer from the bank. Try again.'; return draw(); }
   if (res.data) S.data = res.data;
   if (acc().card) acc().card.design = old.design;

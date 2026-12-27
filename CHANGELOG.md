@@ -13,6 +13,9 @@
 - **Insert cash at the ATM:** a slot of its own for deposits. Pick or type an amount and your cash lies under the slot as one stack,
   thicker for more money, with a paper band from $1,000 and more bundles from $10,000. Click it or press Insert cash and the machine takes it in and counts it.
 
+- **Too much cash for an ATM:** more than $10,000 at a time is refused with a warning to go to a bank. On the third try the police get a call
+  (cd_dispatch, sd-alerts, ps-dispatch, or a message to officers on duty). `Config.atm.bigDeposit`, or `/bankadmin` > Settings.
+
 ### Changed
 - **Simpler `/bill` menu:** plainer words, empty rows are gone, and a business is one row with its prices and bills inside. Billing someone
   is one form: who, what it's for (a dropdown with your price list, with search) and a note. **Other** in the dropdown lets you type your own item and price.
