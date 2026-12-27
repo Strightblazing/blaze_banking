@@ -37,7 +37,7 @@ server_scripts {
     'server/collect.lua',  -- collect paychecks at the bank (per job)
     'server/prices.lua',   -- price lists for /bill (bosses change theirs in game)
     'server/bills.lua',    -- our own bills (/bill, /bills) + bs_billing
-    'server/locations.lua', -- ATMs and branches placed with /bankcreator
+    'server/locations.lua', -- ATMs and branches placed with /bankadmin
     'server/wallet.lua',   -- wallet item (Config.wallet)
     'server/reset.lua',    -- /bankreset (admins)
     'server/admin.lua',    -- /bankadmin: players, department accounts, checks

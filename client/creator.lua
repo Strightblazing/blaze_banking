@@ -1,5 +1,5 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
--- /bankcreator (admins): place, move, edit and delete ATMs and bank branches with ox_lib menus.
+-- /bankadmin > ATMs and branches (admins): place, move, edit and delete ATMs and bank branches with ox_lib menus.
 -- Placing: aim where it goes. Scroll rotates (Shift = fine), PgUp / PgDn raise or lower, E places, Backspace cancels.
 local CR = Config.creator or {}
 local placing = false
@@ -12,7 +12,7 @@ end
 
 local function dist(x, y, z) return #(GetEntityCoords(cache.ped) - vector3(x, y, z)) end
 
-local function notify(msg, kind) lib.notify({ title = 'Bank creator', description = msg, type = kind or 'inform' }) end
+local function notify(msg, kind) lib.notify({ title = 'ATMs and branches', description = msg, type = kind or 'inform' }) end
 
 local function camDir()
     local r = GetGameplayCamRot(2)
@@ -246,12 +246,6 @@ openCreator = function(sub)
     })
     lib.showContext(sub == 'atms' and 'bb_creator_atms' or sub == 'branches' and 'bb_creator_branches' or 'bb_creator')
 end
-
-RegisterNetEvent('blaze_banking:client:creator', function()
-    if placing then return end
-    parent = nil
-    openCreator()
-end)
 
 --- From /bankadmin
 function OpenBankCreator(back)

@@ -241,12 +241,9 @@ Config = {
     reset = { enabled = true, command = 'bankreset', group = 'group.admin' },
 
     ---------------------------------------------------------------------------
-    -- In-game creator (/bankcreator, admins): place ATMs and bank branches. Saved in the database.
+    -- Placing ATMs and bank branches in game: /bankadmin > ATMs and branches. Saved in the database.
     ---------------------------------------------------------------------------
     creator = {
-        enabled = true,
-        command = 'bankcreator',
-        group = 'group.admin',   -- ace group allowed to use it
         tellerModel = 'u_m_m_bankman',
         atmProps = { 'prop_atm_01', 'prop_atm_02', 'prop_atm_03', 'prop_fleeca_atm' }, -- must also be in atm.models
     },

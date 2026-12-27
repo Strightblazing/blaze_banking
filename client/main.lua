@@ -158,7 +158,7 @@ end)
 ---------------------------------------------------------------------------
 local pedSpawned = false
 local blips, points = {}, {}
-BankPlaced = { atms = {}, branches = {} } -- from /bankcreator (server/locations.lua)
+BankPlaced = { atms = {}, branches = {} } -- from /bankadmin (server/locations.lua)
 
 local function addBlip(coords, label)
     local blip = AddBlipForCoord(coords.x, coords.y, coords.z)

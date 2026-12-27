@@ -1,5 +1,5 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
--- ATMs and bank branches placed in game with /bankcreator (admins). Saved in blaze_bank_locations and sent to every client.
+-- ATMs and bank branches placed in game with /bankadmin (admins). Saved in blaze_bank_locations and sent to every client.
 -- Branches from config.lua (Config.peds) still work; their ids are 'cfg:1', 'cfg:2', ... Placed ones are 'db:<id>'.
 Locations = { atms = {}, branches = {} }
 local CR = Config.creator or {}
@@ -58,11 +58,9 @@ function Locations.branch(id)
 end
 
 ---------------------------------------------------------------------------
--- Creator (admins). The command is restricted to CR.group (ace: command.<name>); every save is checked again here.
+-- Placing (admins): /bankadmin > ATMs and branches. Every save is checked again here.
 ---------------------------------------------------------------------------
-local function isAdmin(src)
-    return Settings.isAdmin(src) or (CR.enabled ~= false and IsPlayerAceAllowed(src, 'command.' .. (CR.command or 'bankcreator')))
-end
+local isAdmin = Settings.isAdmin
 
 local function who(src)
     local P = GetPlayerObject(src)
@@ -137,8 +135,3 @@ lib.callback.register('blaze_banking:server:creatorDelete', function(src, id)
     return true
 end)
 
-if CR.enabled ~= false then
-    lib.addCommand(CR.command or 'bankcreator', { help = 'Place ATMs and bank branches', restricted = CR.group or 'group.admin' }, function(src)
-        TriggerClientEvent('blaze_banking:client:creator', src)
-    end)
-end
