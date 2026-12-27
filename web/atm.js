@@ -45,7 +45,7 @@ function build() {
     <div class="am-keys">${KEYS.map(([k, l]) => (k ? `<button type="button" class="am-key num${l ? ' am-' + k : ''}" data-k="${k}">${l || k}</button>` : '<i class="am-blank"></i>')).join('')}<i class="am-blank"></i></div>
     <div class="am-rec"><span class="am-lab">Receipt</span><i class="am-slot"></i></div>
     <div class="am-cash"><span class="am-lab">Cash</span><i class="am-shut"><i></i></i></div><div class="am-cin"><span class="am-lab">Insert cash</span><i class="am-arr"></i><i class="am-gob"><i></i></i><i class="am-arr"></i></div><div class="am-speak"></div><div class="am-note">Check for anything fixed over the card slot. Cover your PIN.</div></div>
-    <div class="am-wal"></div><div class="am-pile" role="group" aria-label="Your cash"></div><div class="am-feed"></div><div class="am-tray" title="Take your cash"></div><div class="am-gate"><div class="am-fly"></div></div>`;
+    <div class="am-wal"></div><button type="button" class="am-pile" data-do="confirm"></button><div class="am-feed"></div><div class="am-tray" title="Take your cash"></div><div class="am-gate"><div class="am-fly"></div></div>`;
   el.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }); // keep Enter for the machine
   el.addEventListener('click', (e) => {
     if (e.target.closest('.am-tray') && A.take) return A.take();
@@ -53,14 +53,13 @@ function build() {
     if (!b || b.disabled) return;
     if (b.dataset.k) return press(b.dataset.k);
     if (b.dataset.card) return insert(b);
-    if (b.dataset.note) return feedOne(b);
     if (b.dataset.soft) { const o = A.el.querySelector(`[data-opt="${b.dataset.soft}"]`); if (o && !o.disabled) run(o.dataset.do); return; }
     if (b.dataset.do) run(b.dataset.do);
     if (b.classList.contains('am-paper')) b.remove();
   });
   root.innerHTML = '';
   root.appendChild(el);
-  A = { el, mode: S.view === 'atm' ? 'menu' : 'cards', typed: '', msg: '', busy: false, last: null, fed: 0, seen: 0, going: 0 }; // fed: notes put in by hand, seen: counted, going: on their way in
+  A = { el, mode: S.view === 'atm' ? 'menu' : 'cards', typed: '', msg: '', busy: false, last: null, putting: 0 }; // putting: cash held up to the slot
   fit();
 }
 function fit() { if (A) A.el.style.setProperty('--k', Math.min(1.6, (innerWidth * 0.96) / W, (innerHeight * 0.96) / HGT)); }
@@ -91,14 +90,9 @@ function draw() {
   if (m === 'wait') return screen(big('One moment', 'Do not leave the machine.'));
   if (m === 'pin') return screen(`<h1>Enter your PIN</h1><div class="am-pin" aria-label="${S.pin.length} of 4 digits">${[0, 1, 2, 3].map((i) => `<i class="${i < S.pin.length ? 'on' : ''}"></i>`).join('')}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || 'Cover the keypad.')}</p>`, { r3: ['Take card', 'eject'] });
   if (m === 'out' || m === 'in') {
-    if (m === 'in' && A.fed) {
-      const busy = A.going > 0;
-      return screen(`<h1>Put in your cash</h1><div class="am-amt num">${fmt(A.seen)}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || (busy ? 'Counting…' : cash() > A.fed ? 'Add more, or press Deposit.' : 'That is all your cash.'))}</p>`,
-        { r2: [`Deposit ${fmt(A.seen)}`, 'confirm', busy], r3: ['Give it back', 'give', busy] });
-    }
     const out = m === 'out', n = +A.typed || 0, top = out ? most() : cash(), over = n > top;
-    return screen(`<h1>${out ? 'How much cash?' : 'Put in your cash'}</h1><div class="am-amt num">${A.typed ? fmt(n) : '$0'}</div><p class="${A.msg || over ? 'am-bad' : ''}">${esc(A.msg || (over ? (out ? `The most you can take is ${fmt(top)}.` : `You have ${fmt(top)} in cash.`) : out ? `Up to ${fmt(top)}. Type it on the keypad.` : 'Click your notes below, or type an amount.'))}</p>`,
-      { l3: [out ? `Most: ${fmt(top)}` : `All: ${fmt(top)}`, 'max', top < 1], r2: ['Confirm', 'confirm', !n || over], r3: ['Back', 'menu'] });
+    return screen(`<h1>${out ? 'How much cash?' : 'How much to put in?'}</h1><div class="am-amt num">${A.typed ? fmt(n) : '$0'}</div><p class="${A.msg || over ? 'am-bad' : ''}">${esc(A.msg || (over ? (out ? `The most you can take is ${fmt(top)}.` : `You have ${fmt(top)} in cash.`) : out ? `Up to ${fmt(top)}. Type it on the keypad.` : `You have ${fmt(top)}. Pick or type an amount.`))}</p>`,
+      { ...(out ? {} : Object.fromEntries([100, 500, 1000].map((v, i) => ['l' + i, [fmt(v), 'set:' + v, v > top]]))), l3: [out ? `Most: ${fmt(top)}` : `All: ${fmt(top)}`, 'max', top < 1], r2: [out ? 'Confirm' : 'Insert cash', 'confirm', !n || over], r3: ['Back', 'menu'] });
   }
   if (m === 'done') return screen(big(!A.last.took ? 'Take your cash' : A.last.out ? 'Anything else?' : 'Cash received', `${fmt(A.last.n)} ${A.last.out ? 'out' : 'in'}. Your balance is ${fmt(acc().balance)}.`), { r2: ['Something else', 'menu'], r3: [outWord(), 'eject'] });
   const a = acc(), c = a.card, can = most();
@@ -209,7 +203,7 @@ function press(k) {
   if (k === 'close') return close();
   if (!A || A.busy) return;
   beep();
-  if (k === 'cancel') return A.mode === 'in' && A.fed ? run('give') : A.mode === 'out' || A.mode === 'in' ? run('menu') : run('eject');
+  if (k === 'cancel') return A.mode === 'out' || A.mode === 'in' ? run('menu') : run('eject');
   if (A.mode === 'pin') {
     if (k === 'clear') { S.pin = ''; A.msg = ''; return draw(); }
     if (/^\d$/.test(k) && S.pin.length < 4) { S.pin += k; A.msg = ''; draw(); if (S.pin.length === 4) checkPin(); }
@@ -218,7 +212,6 @@ function press(k) {
   if (A.mode === 'out' || A.mode === 'in') {
     A.msg = '';
     if (k === 'enter') return run('confirm');
-    if (A.mode === 'in' && A.fed) { if (k === 'clear') run('give'); return; } // notes are in: the keypad has nothing to type
     if (k === 'clear') A.typed = '';
     else if (k === 'back') A.typed = A.typed.slice(0, -1);
     else if (A.typed.length < 7) A.typed = String(+(A.typed + k) || '');
@@ -229,11 +222,10 @@ function run(what) {
   if (A.busy) return;
   if (A.take) A.take(); // moving on takes the cash too
   if (what === 'eject') return A.mode === 'pin' ? eject(() => { S.pin = ''; A.msg = ''; A.mode = 'cards'; draw(); }) : eject(close);
-  if (A.going) return;
-  if (what === 'give') return giveBack();
   if (what === 'menu' || what === 'out' || what === 'in') { A.mode = what; A.typed = ''; A.msg = ''; return draw(); }
+  if (what.startsWith('set:')) { A.typed = what.slice(4); A.msg = ''; return draw(); }
   if (what === 'max') { A.typed = String(A.mode === 'out' ? most() : cash()); return draw(); }
-  if (what === 'confirm') { const n = A.mode === 'in' && A.fed || +A.typed; if (n > 0 && n <= (A.mode === 'out' ? most() : cash())) move(A.mode === 'out', n); return; }
+  if (what === 'confirm') { const n = +A.typed; if (n > 0 && n <= (A.mode === 'out' ? most() : cash())) move(A.mode === 'out', n); return; }
   if (what.startsWith('cash:')) move(true, +what.slice(5));
 }
 async function checkPin() {
@@ -258,16 +250,15 @@ async function checkPin() {
 /* ---------- money ---------- */
 async function move(out, n) {
   const el = A.el, back = A.mode, old = acc().card || {};
-  A.busy = true; A.mode = 'wait'; draw();
+  A.busy = true; A.mode = 'wait'; A.putting = out ? 0 : n; draw();
   const res = await post('action', { name: out ? 'withdraw' : 'deposit', data: { account: acc().id, amount: n } });
   if (!shown(el)) return;
-  if (!res || !res.ok) { nope(); A.busy = false; A.mode = back; A.msg = (res && res.msg) || 'No answer from the bank. Try again.'; return draw(); }
+  if (!res || !res.ok) { nope(); A.busy = false; A.putting = 0; A.mode = back; A.msg = (res && res.msg) || 'No answer from the bank. Try again.'; return draw(); }
   if (res.data) S.data = res.data;
   if (acc().card) acc().card.design = old.design;
   A.last = { out, n, took: !out };
-  const byHand = !out && A.fed > 0;
-  A.fed = A.seen = 0;
-  await (out ? pay(n) : byHand ? count(n) : feed(n));
+  await (out ? pay(n) : feed(n));
+  A.putting = 0;
   if (!shown(el)) return;
   A.busy = false; A.mode = 'done'; draw();
   receipt(out, n);
@@ -437,82 +428,61 @@ function take(el2, n) {
   ends[all - 1].finished.then(() => el2.forEach((x) => x.remove())).catch(() => {});
 }
 /* ---------- cash in ----------
-   Its own slot. Your notes lie under the machine: each one you click turns, goes in short side first and is counted. They're only
-   taken from you when you press Deposit. .am-feed is the layer they move in: its top edge is the slot. */
-const IN = 522, PILE_Y = 116, NW = 136;
-const at = (x, y, tilt, turn, size = 1) => lay(x, y, tilt, turn, size);
-const HELD = at(IN, 104, 22, 90), BITE = at(IN, 70, 30, 90), EATEN = at(IN, -128, 40, 90);
-/* the notes you can still put in */
+   Its own slot. Your cash lies under it as one stack: the more you put in, the thicker it is, with a bank's paper band from $1,000.
+   .am-feed is the layer it moves in: its top edge is the slot. */
+const IN = 522, HELD = lay(IN, 108, 20, 90), BITE = lay(IN, 72, 28, 90), EATEN = lay(IN, -140, 40, 90);
+const VALUES = [100, 50, 20, 10, 5, 1];
+/* how many notes thick it is drawn: real for a few notes, then slower */
+function thick(n) {
+  let k = 0;
+  for (const v of VALUES) { k += Math.floor(n / v); n %= v; }
+  return k <= 4 ? k : Math.min(24, Math.round(4 + 3.4 * Math.log2(k / 4)));
+}
+/* one stack. label = what is on its paper band */
+function stack(n, label = fmt(n)) {
+  const t = thick(n), edges = [];
+  for (let k = 1; k < t; k++) edges.push(`${[0, 0.6, -0.5, 0.3][k % 4]}px ${(k * 1.4).toFixed(1)}px 0 ${k % 2 ? '#8E967F' : '#D9DDC8'}`);
+  edges.push(`0 ${t * 1.4 + 3}px 7px #000a`);
+  return `<span class="am-stk" style="box-shadow:${edges.join()}">${note(VALUES.find((v) => v <= n))}${n >= 1000 ? `<b class="num" style="height:calc(100% + ${((t - 1) * 1.4).toFixed(1)}px)${label.length > 7 ? ';font-size:11px;padding-top:33px' : ''}">${label}</b>` : ''}</span>`;
+}
+/* from $10,000 it's more than one bundle: [html, how far from the slot]. The first lies in front, under the slot */
+function bundles(n) {
+  const many = 1 + [10000, 25000, 75000, 200000].filter((x) => n >= x).length;
+  return Array.from({ length: many }, (_, i) => [stack(many > 1 ? 10000 : n, i ? '' : fmt(n)), [0, -112, 112, -224, 224][i]]);
+}
+/* the stack under the slot follows the amount on the screen */
 function pile() {
-  const p = $a('.am-pile'), on = A.mode === 'in';
-  p.classList.toggle('on', on);
-  if (!on) return;
-  if (!p.firstChild) p.innerHTML = [100, 50, 20, 10, 5, 1].map((v) => `<button type="button" data-note="${v}" aria-label="Put in $${v}">${note(v)}<b class="num">$${v}</b></button>`).join('');
-  [...p.children].forEach((b) => { b.disabled = cash() - A.fed < +b.dataset.note; });
+  const p = $a('.am-pile'), n = A.putting || (A.mode === 'in' ? Math.min(+A.typed || 0, cash()) : 0);
+  p.classList.toggle('on', n > 0);
+  A.el.classList.toggle('am-put', A.putting > 0);
+  if (!n || +p.dataset.n === n) return;
+  p.dataset.n = n;
+  const was = p.children.length;
+  p.innerHTML = bundles(n).map(([h, x], i) => `<i style="left:${x}px;z-index:${9 - i}">${h}</i>`).join('');
+  p.setAttribute('aria-label', `Put in ${fmt(n)}`);
+  if (!calm()) [...p.children].forEach((x, i) => x.animate([{ transform: `translateY(${i < was ? -7 : 90}px)` }, { transform: 'none' }], { duration: i < was ? 170 : 260, easing: i < was ? 'ease-in' : 'ease-out' }));
 }
-/* where a note lies on the pile, in .am-feed */
-const spot = (v) => ({ x: 490 + ([100, 50, 20, 10, 5, 1].indexOf(v) - 2.5) * (NW + 12), y: PILE_Y });
 const mouth = (on) => A.el.classList.toggle('am-eat', on);
-function sheet(v) {
-  const x = document.createElement('i');
-  x.innerHTML = note(v);
-  $a('.am-feed').appendChild(x);
-  return x;
-}
-const chirp = () => { tone(1320, 60, 0.03, 'sine'); tone(1760, 80, 0.03, 'sine', 60); };
-async function feedOne(b) {
-  const el = A.el, v = +b.dataset.note;
-  if (A.busy || A.mode !== 'in' || cash() - A.fed < v || A.going > 5) return;
-  A.fed += v; A.going++; A.typed = ''; A.msg = '';
-  pile();
-  if (A.fed === v) draw(); // the first note: the screen switches to counting
-  if (!calm()) {
-    const x = sheet(v), p = spot(v), ms = 820;
-    flick();
-    setTimeout(() => { if (shown(el)) { mouth(true); whirr(230); } }, ms * 0.66);
-    await x.animate([{ ...at(p.x, p.y, 0, 0, NW / 194), offset: 0, easing: 'cubic-bezier(.3,0,.3,1)' }, { ...at((p.x * 2 + IN) / 3, p.y - 34, 10, 34, 0.86), offset: 0.26, easing: 'ease-out' },
-      { ...HELD, offset: 0.52, easing: 'ease-out' }, { ...BITE, offset: 0.64 }, { ...BITE, offset: 0.7, easing: 'cubic-bezier(.4,0,.8,.6)' }, { ...EATEN, offset: 1 }], { duration: ms, fill: 'both' }).finished.catch(() => {});
-    x.remove();
-    if (!shown(el)) return;
-  }
-  A.going--; A.seen += v;
-  if (!A.going) mouth(false);
-  chirp(); draw();
-}
-/* changed your mind: the notes come back out and go to your pocket */
-async function giveBack() {
-  const el = A.el, list = notesFor(A.fed).reverse(), all = list.length;
-  A.busy = true;
-  screen(big('Take your cash back', fmt(A.fed)));
-  if (!calm()) {
-    mouth(true); whirr(200 + all * 60);
-    await Promise.all(list.map((v, k) => {
-      const x = sheet(v), p = spot(v);
-      return x.animate([{ ...EATEN, offset: 0, easing: 'ease-out' }, { ...at(IN + fan(k, all, 2), 96, 22, 90 + fan(k, all, 2)), offset: 0.42 }, { ...at(IN + fan(k, all, 2), 96, 22, 90 + fan(k, all, 2)), offset: 0.55, easing: 'ease-in-out' }, { ...at(p.x, p.y, 0, 0, NW / 194), offset: 1 }],
-        { duration: 1000, delay: k * 70, fill: 'both' }).finished.catch(() => {}).then(() => x.remove());
-    }));
-    if (!shown(el)) return;
-    mouth(false);
-  }
-  A.fed = A.seen = 0; A.busy = false; A.msg = '';
-  draw();
-}
-/* a typed amount: the whole stack is held up, squared, and goes in note by note */
 async function feed(n) {
   if (calm()) return;
-  const el = A.el, list = notesFor(n).reverse(), all = list.length, gap = 95; // biggest on top: it is the last one drawn
+  const el = A.el, list = bundles(n), all = list.length, ms = all > 1 ? 1150 : 1500 + thick(n) * 25, gap = 430; // a thick stack goes in slower
   screen(big('Put your cash in', 'Short side first.'));
-  const on = list.map((v) => sheet(v));
-  await Promise.all(on.map((x, k) => x.animate([{ ...at(IN + fan(k, all, 14), 330, 0, 90 + fan(k, all, 5), 1.1), easing: 'ease-out' }, { ...at(IN + fan(k, all, 14), 112, 10, 90 + fan(k, all, 5), 1.04), offset: 0.55, easing: 'ease-in-out' }, at(IN + fan(k, all, 0.8), 104, 22, 90)],
-    { duration: 900, fill: 'both' }).finished.catch(() => {})));
-  if (!shown(el)) return;
-  mouth(true); whirr(all * gap + 200);
-  await Promise.all(on.map((x, k) => {
-    const turn = all - 1 - k; // top note first
-    setTimeout(() => { if (shown(el)) flick(); }, turn * gap);
-    return x.animate([at(IN + fan(k, all, 0.8), 104, 22, 90), { ...BITE, offset: 0.3, easing: 'cubic-bezier(.4,0,.8,.6)' }, EATEN], { duration: 340, delay: turn * gap, fill: 'forwards' }).finished.catch(() => {}).then(() => x.remove());
+  const on = list.map(([h, x], i) => {
+    const e = document.createElement('i');
+    e.innerHTML = h; e.style.zIndex = 9 - i;
+    $a('.am-feed').appendChild(e);
+    return [e, x];
+  });
+  $a('.am-pile').style.visibility = 'hidden'; // the moving ones take over
+  await Promise.all(on.map(([e, x], i) => {
+    setTimeout(() => { if (shown(el)) flick(); }, i * gap);
+    setTimeout(() => { if (shown(el)) { mouth(true); click(); whirr(ms * 0.36); } }, i * gap + ms * 0.6);
+    return e.animate([{ ...lay(IN + x, 113, 0, 0), offset: 0, easing: 'cubic-bezier(.3,0,.3,1)' }, { ...lay(IN + x * 0.6 - 34, 84, 8, 38, 1.08), offset: 0.24, easing: 'ease-in-out' }, { ...HELD, offset: 0.46, easing: 'ease-out' }, { ...BITE, offset: 0.58 }, { ...BITE, offset: 0.64, easing: 'cubic-bezier(.4,0,.8,.7)' }, { ...EATEN, offset: 1 }],
+      { duration: ms, delay: i * gap, fill: 'both' }).finished.catch(() => {}).then(() => e.remove());
   }));
   if (!shown(el)) return;
+  A.putting = 0; pile();
+  $a('.am-pile').style.visibility = '';
   mouth(false);
   await count(n);
 }

@@ -10,8 +10,8 @@
   Every player keeps their own place. The command shows your bank behind them, only to look at.
 - **On or off:** each kind has a switch in `/bankadmin` > Settings > Notifications, with a smallest amount and where ox_lib shows them (`Config.notify`).
 
-- **Insert cash at the ATM:** a slot of its own for deposits. Your notes lie under the machine: click them and they go in one by one while the screen
-  counts, then press Deposit, or take them back. Typing an amount still works and feeds the whole stack.
+- **Insert cash at the ATM:** a slot of its own for deposits. Pick or type an amount and your cash lies under the slot as one stack,
+  thicker for more money, with a paper band from $1,000 and more bundles from $10,000. Click it or press Insert cash and the machine takes it in and counts it.
 
 ### Changed
 - **Simpler `/bill` menu:** plainer words, empty rows are gone, and a business is one row with its prices and bills inside. Billing someone
