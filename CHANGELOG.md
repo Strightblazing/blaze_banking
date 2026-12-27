@@ -12,7 +12,7 @@
 
 ### Changed
 - **Simpler `/bill` menu:** plainer words, empty rows are gone, and a business is one row with its prices and bills inside. Billing someone
-  is one form: who, what it's for (a dropdown with your price list, with search) and a note. Your own item and price can only be typed on a bill from yourself.
+  is one form: who, what it's for (a dropdown with your price list, with search) and a note. **Other** in the dropdown lets you type your own item and price.
 - **Department and personal bills are separate:** **Bill for (your job)** uses its price list and pays the department, **Bill from myself** pays you.
 - **Bill for your job off duty too.** Before, off duty people could only bill as themselves and didn't see the price list. `requireDuty` (also in
   `/bankadmin`) brings the old rule back.

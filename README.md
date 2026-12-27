@@ -212,7 +212,7 @@ The event `Renewed-Banking:client:openBankUI` still opens the bank.
 The menu only shows what you have: no bills to pay means no row for it.
 
 - **Bill for (your job)** and **Bill from myself:** the first uses your job's price list and pays the department, the second pays you. Both are one form. Pick a person within `distance`, choose what it's for in the dropdown (one or more), check it and **Send bill**. A department bills from its price list
-  (`Config.bills.presets`, sorted into groups); on a bill from yourself you type your own items. Change quantity and price, add a note, set the due date and send. `requireDuty = true` lets people bill for
+  (`Config.bills.presets`, sorted into groups); **Other** at the end of the dropdown lets you type your own item and price. Change quantity and price, add a note, set the due date and send. `requireDuty = true` lets people bill for
   their job on duty only. They get a popup to pay now or later.
 - **Pay my bills:** yours, with due dates and overdue ones marked. Pay one, or all at once.
 - **Bills I sent:** with Remind (the payer gets a notice, once every `remindCooldown` minutes) and Cancel.

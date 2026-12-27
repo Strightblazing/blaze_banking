@@ -227,21 +227,19 @@ local function billAs(draft, again)
     end }
 end
 
---- The form: who (a new bill only), what for (dropdown with the price list, more than one can be picked), your own item (personal bills only), note.
+local OTHER = '_other' -- the last choice in the dropdown
+
+--- The form: who (a new bill only), what for (dropdown with the price list, more than one can be picked), "Other" asks for your own item), note.
 --- targets = the people nearby, or nil to change what an existing bill is for. Returns false when it was closed.
 local function billForm(draft, targets)
     local heading = #draft.asList == 1 and (draft.as.value == 'me' and 'Bill from yourself' or 'Bill from ' .. draft.as.label) or 'Bill someone'
     local presets, rows, at = draft.as.presets or {}, {}, {}
-    local personal = draft.as.value == 'me' -- a department bills from its price list only
-    if not personal and #presets == 0 then
-        notify(('The price list of %s is empty. A boss adds items in /%s > Change prices.'):format(draft.as.label, BL.command or 'bill'), 'error')
-        return false
-    end
+    local hint = #presets == 0 and draft.as.value ~= 'me' and ('The price list is empty. A boss adds items in /%s > Change prices'):format(BL.command or 'bill') or nil
     local typed = {} -- kept when something has to be filled in again
     local picked, prices = {}, {}
     for _, p in ipairs(presets) do prices[p.label] = p.price end
     for _, l in ipairs(draft.items) do if l.preset and prices[l.preset] then picked[#picked + 1] = l.preset end end
-    while true do
+    while true do do
         rows, at = {}, {}
         local function row(key, r) rows[#rows + 1] = r at[key] = #rows end
         if targets then
@@ -254,16 +252,29 @@ local function billForm(draft, targets)
             for _, g in ipairs(grouped(presets)) do
                 for _, p in ipairs(g.items) do list[#list + 1] = { value = p.label, label = ('%s%s · %s'):format(p.group and (p.group .. ': ') or '', p.label, money(p.price)) } end
             end
+            list[#list + 1] = { value = OTHER, label = 'Other (type your own)' }
             row('what', { type = 'multi-select', label = 'What is it for?', description = 'Pick one or more. Type to search', options = list, default = #picked > 0 and picked or nil,
                 searchable = true, clearable = true, icon = 'list' })
         end
-        if personal then row('own', { type = 'input', label = #presets > 0 and 'Something else (optional)' or 'What is it for?', default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
-        row('price', { type = 'number', label = #presets > 0 and 'Its price' or 'Price', default = typed.price, min = 0, max = draft.max, icon = 'dollar-sign' }) end
+        if #presets == 0 then row('own', { type = 'input', label = 'What is it for?', description = hint, default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
+        row('price', { type = 'number', label = 'Price', default = typed.price, min = 0, max = draft.max, icon = 'dollar-sign' }) end
         if targets then row('note', { type = 'textarea', label = 'Note (optional)', default = typed.note, max = 255, autosize = true }) end
         local v = lib.inputDialog(targets and heading or 'What is it for?', rows)
         if not v then return false end
-        typed = { who = v[at.who or 0], own = v[at.own or 0], price = v[at.price or 0], note = v[at.note or 0] }
-        picked = at.what and v[at.what] or {}
+        typed.who, typed.note, picked = v[at.who or 0], v[at.note or 0], at.what and v[at.what] or {}
+        if at.own then
+            typed.own, typed.price = v[at.own], v[at.price]
+        elseif lib.table.contains(picked, OTHER) then
+            -- only asked when "Other" was picked. Closing it goes back to the form
+            local o = lib.inputDialog('Other', {
+                { type = 'input', label = 'What is it for?', default = typed.own, required = true, min = 2, max = 48, icon = 'pen' },
+                { type = 'number', label = 'Price', default = typed.price, required = true, min = 0, max = draft.max, icon = 'dollar-sign' },
+            })
+            if not o then goto again end
+            typed.own, typed.price = o[1], o[2]
+        else
+            typed.own, typed.price = nil, nil
+        end
 
         local own = (typed.own or ''):gsub('^%s+', ''):gsub('%s+$', '')
         local items = {}
@@ -289,7 +300,7 @@ local function billForm(draft, targets)
             end
             return true
         end
-    end
+    end ::again:: end
 end
 
 local function send(draft, total)
