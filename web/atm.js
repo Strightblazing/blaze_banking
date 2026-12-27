@@ -80,6 +80,7 @@ function draw() {
   if (!A || !A.el.isConnected) build();
   const el = A.el, m = A.mode;
   el.dataset.mode = m;
+  el.classList.toggle('am-told', m === 'warn' && !!A.warn.reported);
   el.classList.toggle('am-in', !!S.atmCard || !!acc().card && S.view === 'atm');
   wallet(); pile();
   clearTimeout(A.back);
@@ -95,7 +96,7 @@ function draw() {
     return screen(`<h1>${out ? 'How much cash?' : 'How much to put in?'}</h1><div class="am-amt num">${A.typed ? fmt(n) : '$0'}</div><p class="${A.msg || over ? 'am-bad' : ''}">${esc(A.msg || (over ? (out ? `The most you can take is ${fmt(top)}.` : `You have ${fmt(top)} in cash.`) : out ? `Up to ${fmt(top)}. Type it on the keypad.` : `You have ${fmt(top)}. Pick or type an amount.`))}</p>`,
       { ...(out ? {} : Object.fromEntries([100, 500, 1000].map((v, i) => ['l' + i, [fmt(v), 'set:' + v, v > top]]))), l3: [out ? `Most: ${fmt(top)}` : `All: ${fmt(top)}`, 'max', top < 1], r2: [out ? 'Confirm' : 'Insert cash', 'confirm', !n || over], r3: ['Back', 'menu'] });
   }
-  if (m === 'warn') return screen(`<div class="am-warn${A.warn.reported ? ' am-rep' : ''}"><b>!</b></div><h1>${A.warn.reported ? 'This was reported' : 'That is a lot of cash'}</h1><p class="am-bad">${esc(A.msg)}</p>`, { r2: ['Other amount', 'in'], r3: [outWord(), 'eject'] });
+  if (m === 'warn') return screen(`<div class="am-warn"><b>!</b></div><h1>${A.warn.reported ? 'This was reported' : 'That is a lot of cash'}</h1><p class="am-bad">${esc(A.msg)}</p>`, { r2: ['Other amount', 'in'], r3: [outWord(), 'eject'] });
   if (m === 'done') return screen(big(!A.last.took ? 'Take your cash' : A.last.out ? 'Anything else?' : 'Cash received', `${fmt(A.last.n)} ${A.last.out ? 'out' : 'in'}. Your balance is ${fmt(acc().balance)}.`), { r2: ['Something else', 'menu'], r3: [outWord(), 'eject'] });
   const a = acc(), c = a.card, can = most();
   screen(`<small>${esc(acctLabel(a))}${c ? ` · card ending ${esc(c.last4)}` : ''}</small><div class="am-bal num">${fmt(a.balance)}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || [c ? `${fmt(c.left)} left of today’s ${fmt(c.limit)} limit` : '', fee() ? `${fmt(fee())} fee per withdrawal` : ''].filter(Boolean).join(' · ') || 'What would you like to do?')}</p>`,

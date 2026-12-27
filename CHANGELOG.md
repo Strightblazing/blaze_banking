@@ -13,7 +13,7 @@
 - **Insert cash at the ATM:** a slot of its own for deposits. Pick or type an amount and your cash lies under the slot as one stack,
   thicker for more money, with a paper band from $1,000 and more bundles from $10,000. Click it or press Insert cash and the machine takes it in and counts it.
 
-- **Too much cash for an ATM:** more than $10,000 at a time is refused with a warning to go to a bank. On the third try the police get a call
+- **Too much cash for an ATM:** more than $10,000 at a time is refused: the screen flashes red with a warning to go to a bank. On the third try the police get a call
   (cd_dispatch, sd-alerts, ps-dispatch, or a message to officers on duty). `Config.atm.bigDeposit`, or `/bankadmin` > Settings.
 
 ### Changed

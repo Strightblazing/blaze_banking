@@ -450,5 +450,10 @@ input,select,textarea{font-family:inherit}
 .am-feed{position:absolute;left:0;top:484px;width:980px;height:260px;overflow:hidden;z-index:5;pointer-events:none;perspective:700px;perspective-origin:522px 20px}.am-feed>i{position:absolute;left:0;top:0;width:194px;height:82.7px}
 @media(prefers-reduced-motion:reduce){.am-arr,.am-eat .am-gob{animation:none!important}.am-pile{transition:none!important}}
 /* the ATM's warning about too much cash */
-.am-warn{width:38px;height:34px;margin-bottom:5px;display:grid;place-items:end center;background:#A62A12;color:#fff;clip-path:polygon(50% 0,100% 100%,0 100%)}.am-warn b{font-size:21px;line-height:25px}.am-rep{animation:amblink .3s steps(2) 6 alternate}[data-mode=warn] .am-head{height:146px}[data-mode=warn] .am-head h1{font-size:24px}[data-mode=warn] .am-opts{gap:3px 40px}
-@media(prefers-reduced-motion:reduce){.am-rep{animation:none}}
+.am-warn{width:42px;height:38px;margin-bottom:6px;display:grid;place-items:end center;background:#fff;color:#A62A12;clip-path:polygon(50% 0,100% 100%,0 100%)}.am-warn b{font-size:24px;line-height:28px}
+[data-mode=warn] .am-scr{color:#fff;animation:amalarm 1s infinite;box-shadow:0 0 0 2px #000,0 0 60px #ff3b24a0}[data-mode=warn] .am-bar{background:repeating-linear-gradient(115deg,#F3C62E 0 16px,#16181b 16px 32px)}[data-mode=warn] .am-bar span{padding:1px 8px;border-radius:3px;background:#16181b}
+[data-mode=warn] .am-head{height:146px}[data-mode=warn] .am-head h1{font-size:26px}[data-mode=warn] .am-head p.am-bad{color:#fff;font-size:16px;text-wrap:balance}[data-mode=warn] .am-opts{gap:3px 40px}
+/* about one flash a second: slow enough to be safe for people who are sensitive to flashing */
+@keyframes amalarm{0%,45%{background:#C22A17}55%,95%{background:#5E0F07}100%{background:#C22A17}}
+.am-told[data-mode=warn] .am-scr{animation-name:amcops}@keyframes amcops{0%,45%{background:#C22A17}55%,95%{background:#1B3FB0}100%{background:#C22A17}}
+@media(prefers-reduced-motion:reduce){[data-mode=warn] .am-scr{animation:none!important;background:#A3200F}}
