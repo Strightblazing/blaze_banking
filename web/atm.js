@@ -100,11 +100,21 @@ function draw() {
     { ...Object.fromEntries([100, 250, 500, 1000].map((n, i) => ['l' + i, [fmt(n), 'cash:' + n, n > can]])), r0: ['Other amount', 'out', can < 1], r1: ['Deposit cash', 'in', cash() < 1], r3: [outWord(), 'eject'] });
 }
 
-/* the waiting screen: plays until a card goes in */
+/* the waiting screen: plays until a card goes in. The bank is the main thing on it; the maker's mark sits small in the corner */
+const TIPS = ['Cover the keypad when you type your PIN.', 'Deposit cash here, day or night.', 'Lost your card? Report it at any branch.', 'No card yet? Order one at any branch.'];
+const HAS = [['Withdraw', 'M4 7h16v10H4zM12 10v4M12 21v-3M9.500 19.500 12 22l2.500-2.500'], ['Deposit', 'M4 8h16v10H4zM12 11v4M12 6V2M9.500 4.500 12 2l2.500 2.500'], ['Balance', 'M4 20h16M6.500 16v-5M12 16V6M17.500 16V9'], ['Receipt', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6']];
+let rose;
 function idle() {
   if ($a('.am-idle')) return;
   screen('');
-  $a('.am-scr').innerHTML = `<div class="am-idle">${Array.from({ length: 16 }, (_, i) => `<i class="am-spark" style="left:${(i * 61) % 97 + 1}%;--s:${2 + (i % 3)}px;--d:${5 + (i * 7) % 5}s;animation-delay:-${(i * 1.7).toFixed(1)}s;--x:${(i % 2 ? 1 : -1) * (12 + (i * 5) % 26)}px"></i>`).join('')}<div class="am-logo"><img src="mark.png" alt=""></div><div class="am-begin"><span class="am-hint"><i></i></span>Insert card to begin</div></div>`;
+  // engraved rosette behind everything, in the bank's colour
+  rose = rose || [0, 1, 2, 3].map((q) => { let d = ''; for (let k = 0; k <= 420; k++) { const a = (k / 420) * Math.PI * 2, r = 190 + 52 * Math.cos(9 * a + q * 1.57) + 16 * Math.cos(27 * a); d += (k ? 'L' : 'M') + (r * Math.cos(a)).toFixed(1) + ' ' + (r * Math.sin(a)).toFixed(1); } return `<path d="${d}Z"/><path d="${d}Z" transform="scale(.66) rotate(10)"/><path d="${d}Z" transform="scale(.36)"/>`; }).join('');
+  const now = () => { const t = new Date(); return [t.toTimeString().slice(0, 5), t.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })]; };
+  $a('.am-scr').innerHTML = `<div class="am-idle"><svg class="am-rose" viewBox="-260 -260 520 520" aria-hidden="true">${rose}</svg>
+    <div class="am-itop"><span class="am-ibank">${Brand.mark(24)}<b class="num">${esc(D().bankName || Brand.name)}</b></span><span class="am-when"><b class="num">${now()[0]}</b>${now()[1]}</span></div>
+    <div class="am-imid"><span class="am-demo" aria-hidden="true"><i class="am-dcard"><i></i></i><i class="am-dslot"></i></span><span><b class="am-begin">Insert card to begin</b><span class="am-tips">${TIPS.map((t, n) => `<span style="animation-delay:${n * 4.5}s">${t}</span>`).join('')}</span></span></div>
+    <div class="am-has">${HAS.map(([t, d]) => `<span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${t}</span>`).join('')}<img class="am-maker" src="mark.png" alt=""></div></div>`;
+  const el = $a('.am-idle'), clock = setInterval(() => { if (!el.isConnected) return clearInterval(clock); el.querySelector('.am-when b').textContent = now()[0]; }, 5000);
 }
 
 /* cards sticking out of the wallet, below the machine */
