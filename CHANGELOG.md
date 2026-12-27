@@ -10,6 +10,10 @@
   Every player keeps their own place. The command shows your bank behind them, only to look at.
 - **On or off:** each kind has a switch in `/bankadmin` > Settings > Notifications, with a smallest amount and where ox_lib shows them (`Config.notify`).
 
+### Changed
+- **Simpler `/bill` menu:** plainer words, empty rows are gone, and a business is one row with its prices and bills inside. When billing someone,
+  **Send bill** is at the top.
+
 ### Fixed
 - The server now refuses bank actions when no bank or ATM is open, and at an ATM until the card and PIN are in.
 

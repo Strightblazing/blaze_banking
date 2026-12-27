@@ -209,14 +209,17 @@ The event `Renewed-Banking:client:openBankUI` still opens the bank.
 
 `/bill` opens the billing menu (ox_lib):
 
-- **Send a bill:** pick someone within `distance`, then build the bill: add lines from your job's price list
-  (`Config.bills.presets`, sorted into groups; tap to add) or your own, change quantity and price, add a note, set the due date, choose to bill as your job
-  (on duty) or yourself, and send. They get a popup to pay now or later.
-- **Bills to pay:** yours, with due dates and overdue ones marked. Pay one, or all at once.
-- **Bills you sent:** with Remind (the payer gets a notice, once every `remindCooldown` minutes) and Cancel.
-- **Price list** (bosses): add your own presets, and change, group, rename and remove them in game. No restart. Saved in `blaze_bank_prices`;
+The menu only shows what you have: no bills to pay means no row for it.
+
+- **Bill someone:** pick a person within `distance`, tap what it's for, then **Next** and **Send bill**. Add lines from your job's price list
+  (`Config.bills.presets`, sorted into groups; tap to add) or your own, change quantity and price, add a note, set the due date, choose who the money goes to: your job
+  (on duty) or yourself. They get a popup to pay now or later.
+- **Pay my bills:** yours, with due dates and overdue ones marked. Pay one, or all at once.
+- **Bills I sent:** with Remind (the payer gets a notice, once every `remindCooldown` minutes) and Cancel.
+- **Your business** (one row with everything in it):
+  **Change prices** (bosses): add your own presets, and change, group, rename and remove them in game. No restart. Saved in `blaze_bank_prices`;
   "Go back to the starting list" returns to `Config.bills.presets`. Admins can edit every job's list in `/bankadmin`.
-- **Your business's bills** (bosses, or everyone on the job with `businessView = 'all'`): open and overdue totals, paid
+  **Unpaid bills**, **All bills** and **Staff** (bosses, or everyone on the job with `businessView = 'all'`): what is open and late, paid
   this week, who billed what in the last 30 days, and every bill with Remind and Cancel.
 
 The banking app's Bills tab has the same (To pay, Paid, Sent and one tab per business) with search and a detail sheet,

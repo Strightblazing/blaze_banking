@@ -1,7 +1,7 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
 -- Bills with ox_lib menus.
---   /bill   the billing menu: send a bill (price lists, several lines, note, due date), bills to pay, bills you sent,
---           and your business's bills if you're its boss (totals, overdue, who billed what, remind / cancel)
+--   /bill   the billing menu: bill someone (price lists, several items, note, due date), pay your bills, bills you sent,
+--           and one row for your business if you're its boss (prices, unpaid bills, all bills, staff)
 --   /bills  straight to your bills to pay
 -- The app's Bills tab shows the same bills.
 local BL = Config.bills or {}
@@ -138,26 +138,43 @@ local function sentList(list, back)
     lib.showContext('bb_bill_sent')
 end
 
-local function businessMenu(biz, back)
-    local options = {
-        { title = ('Open · %s'):format(money(biz.openTotal)), description = ('%d bill%s waiting to be paid'):format(biz.openCount, biz.openCount == 1 and '' or 's'), icon = 'hourglass-half', readOnly = true },
-        { title = ('Overdue · %s'):format(money(biz.overdueTotal)), description = ('%d past their due date'):format(biz.overdueCount), icon = 'triangle-exclamation',
-            iconColor = biz.overdueCount > 0 and '#E5484D' or nil, readOnly = true },
-        { title = ('Paid this week · %s'):format(money(biz.paidWeek)), description = ('%d bill%s'):format(biz.paidWeekCount, biz.paidWeekCount == 1 and '' or 's'), icon = 'circle-check', iconColor = '#30A46C', readOnly = true },
-    }
-    if #biz.staff > 0 then
-        options[#options + 1] = { title = 'Who billed what (30 days)', icon = 'users', arrow = true, onSelect = function()
-            local rows = {}
-            for _, s in ipairs(biz.staff) do
-                rows[#rows + 1] = { title = s.name, description = ('%d bill%s · %s paid'):format(s.count, s.count == 1 and '' or 's', money(s.paid)), icon = 'user', readOnly = true,
-                    metadata = { { label = 'Billed', value = money(s.total) }, { label = 'Paid', value = money(s.paid) } } }
-            end
-            lib.registerContext({ id = 'bb_bill_staff', title = biz.label .. ' · staff', menu = 'bb_bill_biz', options = rows })
-            lib.showContext('bb_bill_staff')
-        end }
+--- Bills of a business, as a list
+local function bizList(title, list, empty)
+    local options = {}
+    for _, b in ipairs(list) do options[#options + 1] = billRow(b, 'manage', 'bb_bill_biz_list') end
+    if #options == 0 then options[1] = { title = empty, readOnly = true } end
+    lib.registerContext({ id = 'bb_bill_biz_list', title = title, menu = 'bb_bill_biz', options = options })
+    lib.showContext('bb_bill_biz_list')
+end
+
+--- Everything a boss does for one business. p = { label, biz = its bills (or nil), job = whose price list can be changed (or nil) }
+local function businessMenu(p)
+    local options, biz = {}, p.biz
+    if p.job then
+        options[#options + 1] = { title = 'Change prices', description = 'What your staff pick from when they bill someone', icon = 'tags', arrow = true,
+            onSelect = function() OpenPriceList(p.job, 'bb_bill_biz') end }
     end
-    for _, b in ipairs(biz.bills) do options[#options + 1] = billRow(b, 'manage', 'bb_bill_biz') end
-    lib.registerContext({ id = 'bb_bill_biz', title = biz.label .. ' · bills', menu = back, options = options })
+    if biz then
+        local open = {}
+        for _, b in ipairs(biz.bills) do if b.status == 'open' then open[#open + 1] = b end end
+        options[#options + 1] = { title = biz.openCount == 0 and 'No unpaid bills' or ('Unpaid bills · %s'):format(money(biz.openTotal)), icon = biz.overdueCount > 0 and 'triangle-exclamation' or 'hourglass-half',
+            description = biz.openCount == 0 and 'Nobody owes anything' or biz.overdueCount > 0 and ('%d waiting, %d of them late'):format(biz.openCount, biz.overdueCount) or ('%d waiting'):format(biz.openCount),
+            iconColor = biz.overdueCount > 0 and '#E5484D' or nil, readOnly = biz.openCount == 0, arrow = biz.openCount > 0,
+            onSelect = biz.openCount > 0 and function() bizList(#open < biz.openCount and ('Unpaid bills · newest %d'):format(#open) or 'Unpaid bills', open, 'No unpaid bills.') end or nil }
+        options[#options + 1] = { title = 'All bills', description = ('%s paid this week'):format(money(biz.paidWeek)), icon = 'file-invoice-dollar', arrow = true,
+            onSelect = function() bizList('All bills', biz.bills, 'No bills yet.') end }
+        if #biz.staff > 0 then
+            options[#options + 1] = { title = 'Staff', description = 'Who billed how much in the last 30 days', icon = 'users', arrow = true, onSelect = function()
+                local rows = {}
+                for _, s in ipairs(biz.staff) do
+                    rows[#rows + 1] = { title = s.name, description = ('%d bill%s for %s · %s paid'):format(s.count, s.count == 1 and '' or 's', money(s.total), money(s.paid)), icon = 'user', readOnly = true }
+                end
+                lib.registerContext({ id = 'bb_bill_staff', title = 'Staff · last 30 days', menu = 'bb_bill_biz', options = rows })
+                lib.showContext('bb_bill_staff')
+            end }
+        end
+    end
+    lib.registerContext({ id = 'bb_bill_biz', title = p.label, menu = 'bb_bill_main', options = options })
     lib.showContext('bb_bill_biz')
 end
 
@@ -239,18 +256,28 @@ local function presetOptions(draft, items, again)
 end
 
 local function doneOption(draft)
-    return { title = #draft.items > 0 and ('Go to the bill · %s'):format(money(draftTotal(draft))) or 'Go to the bill', icon = 'file-invoice-dollar', iconColor = '#30A46C', arrow = true,
+    return { title = ('Next · %s'):format(money(draftTotal(draft))), description = 'Check the bill and send it', icon = 'file-invoice-dollar', iconColor = '#30A46C', arrow = true,
         onSelect = function() builder(draft) end }
 end
 
 local pickPreset -- forward
+
+--- Who gets the money: your job or yourself. Tap to switch
+local function billAs(draft, again)
+    return { title = 'Money goes to: ' .. draft.as.label, description = 'Tap to change', icon = 'building', onSelect = function()
+        local idx = 1
+        for i, a in ipairs(draft.asList) do if a.value == draft.as.value then idx = i end end
+        draft.as = draft.asList[idx % #draft.asList + 1]
+        again()
+    end }
+end
 
 local function pickGroup(draft, name)
     local group
     for _, g in ipairs(grouped(draft.as.presets)) do if g.name == name then group = g end end
     if not group then return pickPreset(draft) end
     local options = presetOptions(draft, group.items, function() pickGroup(draft, name) end)
-    table.insert(options, 1, doneOption(draft))
+    if #draft.items > 0 then table.insert(options, 1, doneOption(draft)) end
     lib.registerContext({ id = 'bb_bill_group', title = name, menu = 'bb_bill_presets', onBack = function() pickPreset(draft) end, options = options })
     lib.showContext('bb_bill_group')
 end
@@ -265,14 +292,15 @@ local function searchPresets(draft, q)
     for _, p in ipairs(draft.as.presets) do if p.label:lower():find(q:lower(), 1, true) then found[#found + 1] = p end end
     if #found == 0 then notify(('Nothing called "%s" on the list.'):format(q), 'error') return pickPreset(draft) end
     local options = presetOptions(draft, found, function() searchPresets(draft, q) end)
-    table.insert(options, 1, doneOption(draft))
+    if #draft.items > 0 then table.insert(options, 1, doneOption(draft)) end
     lib.registerContext({ id = 'bb_bill_group', title = 'Search · ' .. q, menu = 'bb_bill_presets', onBack = function() pickPreset(draft) end, options = options })
     lib.showContext('bb_bill_group')
 end
 
 pickPreset = function(draft)
     local list, groups = draft.as.presets or {}, grouped(draft.as.presets)
-    local options = { doneOption(draft) }
+    local options = {}
+    if #draft.items > 0 then options[1] = doneOption(draft) end
     if #list > 10 then options[#options + 1] = { title = 'Search', icon = 'magnifying-glass', onSelect = function() searchPresets(draft) end } end
     if #groups > 1 then
         for _, g in ipairs(groups) do
@@ -288,8 +316,9 @@ pickPreset = function(draft)
     else
         for _, o in ipairs(presetOptions(draft, list, function() pickPreset(draft) end)) do options[#options + 1] = o end
     end
-    options[#options + 1] = { title = 'Something not on the list', icon = 'pen', onSelect = function() addLine(draft) end }
-    lib.registerContext({ id = 'bb_bill_presets', title = draft.as.label .. ' · tap to add', menu = 'bb_bill_build', onBack = function() builder(draft) end, options = options })
+    options[#options + 1] = { title = 'Something else', description = 'Type your own item and price', icon = 'pen', onSelect = function() addLine(draft) end }
+    if #draft.asList > 1 then options[#options + 1] = billAs(draft, function() if #(draft.as.presets or {}) > 0 then pickPreset(draft) else builder(draft) end end) end
+    lib.registerContext({ id = 'bb_bill_presets', title = 'What is it for?', menu = 'bb_bill_build', onBack = function() builder(draft) end, options = options })
     lib.showContext('bb_bill_presets')
 end
 
@@ -309,37 +338,30 @@ end
 builder = function(draft)
     local total = draftTotal(draft)
     local options = {
-        { title = ('Total %s'):format(money(total)), description = ('%s · %d of %d lines'):format(draft.target.label, #draft.items, draft.maxLines),
-            icon = 'file-invoice-dollar', iconColor = total > draft.max and '#E5484D' or nil, readOnly = true },
     }
+    if #draft.items > 0 then
+        options[1] = { title = ('Send bill · %s'):format(money(total)), icon = 'paper-plane', iconColor = '#30A46C', disabled = total < 1 or total > draft.max,
+            description = total > draft.max and ('A bill can be at most %s'):format(money(draft.max)) or 'To ' .. draft.target.label, onSelect = function() send(draft, total) end }
+    end
     for i, l in ipairs(draft.items) do
         options[#options + 1] = { title = ('%s%s'):format(l.label, l.qty > 1 and (' ×' .. l.qty) or ''), description = ('%s each · %s'):format(money(l.price), money(l.qty * l.price)),
             icon = 'receipt', arrow = true, onSelect = function() lineMenu(draft, i) end }
     end
     if draft.as.presets and #draft.as.presets > 0 then
-        options[#options + 1] = { title = 'Add from the price list', description = 'Tap items to add them', icon = 'list', arrow = true, onSelect = function() pickPreset(draft) end }
+        options[#options + 1] = { title = #draft.items > 0 and 'Add more' or 'Pick from the price list', icon = 'list', arrow = true, onSelect = function() pickPreset(draft) end }
     end
-    options[#options + 1] = { title = 'Add a custom line', icon = 'plus', onSelect = function() addLine(draft) end }
-    options[#options + 1] = { title = 'Note', description = draft.note or 'Optional, shown on the bill', icon = 'note-sticky', onSelect = function()
+    options[#options + 1] = { title = 'Something else', description = 'Type your own item and price', icon = 'plus', onSelect = function() addLine(draft) end }
+    options[#options + 1] = { title = draft.note and 'Note' or 'Add a note', description = draft.note or 'Optional', icon = 'note-sticky', onSelect = function()
         local v = lib.inputDialog('Note', { { type = 'textarea', label = 'Note', default = draft.note, max = 255, autosize = true } })
         if v then draft.note = (v[1] and #v[1] > 0) and v[1] or nil end
         builder(draft)
     end }
-    options[#options + 1] = { title = draft.due > 0 and ('Due in %d day%s'):format(draft.due, draft.due == 1 and '' or 's') or 'No due date', icon = 'calendar', onSelect = function()
+    options[#options + 1] = { title = draft.due > 0 and ('Due in %d day%s'):format(draft.due, draft.due == 1 and '' or 's') or 'No due date', description = 'Tap to change', icon = 'calendar', onSelect = function()
         local v = lib.inputDialog('Due date', { { type = 'number', label = 'Days to pay (0 = no due date)', default = draft.due, min = 0, max = draft.maxDue, required = true } })
         if v then draft.due = math.floor(v[1]) end
         builder(draft)
     end }
-    if #draft.asList > 1 then
-        options[#options + 1] = { title = 'Bill as: ' .. draft.as.label, description = 'The money goes to this account', icon = 'building', onSelect = function()
-            local idx = 1
-            for i, a in ipairs(draft.asList) do if a.value == draft.as.value then idx = i end end
-            draft.as = draft.asList[idx % #draft.asList + 1]
-            builder(draft)
-        end }
-    end
-    options[#options + 1] = { title = ('Send bill · %s'):format(money(total)), icon = 'paper-plane', iconColor = '#30A46C', disabled = #draft.items == 0 or total < 1 or total > draft.max,
-        description = total > draft.max and ('A bill can be at most %s'):format(money(draft.max)) or nil, onSelect = function() send(draft, total) end }
+    if #draft.asList > 1 then options[#options + 1] = billAs(draft, function() builder(draft) end) end
     lib.registerContext({ id = 'bb_bill_build', title = 'Bill for ' .. draft.target.label, menu = 'bb_bill_who', options = options })
     lib.showContext('bb_bill_build')
 end
@@ -463,25 +485,32 @@ end
 mainMenu = function()
     local m = lib.callback.await('blaze_banking:server:billMenu', false)
     if not m then return notify('Bills are turned off.', 'error') end
-    local owe, overdue = 0, 0
-    for _, b in ipairs(m.open) do owe = owe + b.amount if b.overdue then overdue = overdue + 1 end end
-    local sentOpen = 0
-    for _, b in ipairs(m.sent) do if b.status == 'open' then sentOpen = sentOpen + 1 end end
-    local options = {
-        { title = 'Send a bill', description = 'To someone near you, with a price list', icon = 'file-signature', arrow = true, onSelect = sendBill },
-        { title = ('Bills to pay · %s'):format(money(owe)), description = #m.open == 0 and 'Nothing to pay' or ('%d open%s'):format(#m.open, overdue > 0 and (', %d overdue'):format(overdue) or ''),
-            icon = overdue > 0 and 'triangle-exclamation' or 'wallet', iconColor = overdue > 0 and '#E5484D' or nil, arrow = #m.open > 0,
-            onSelect = function() toPay(m.open, 'bb_bill_main') end },
-        { title = 'Bills you sent', description = ('%d recent, %d still open'):format(#m.sent, sentOpen), icon = 'paper-plane', arrow = true, onSelect = function() sentList(m.sent, 'bb_bill_main') end },
-    }
-    for _, biz in ipairs(m.business) do
-        options[#options + 1] = { title = biz.label .. ' · bills', description = ('%s open%s · %s paid this week'):format(money(biz.openTotal),
-            biz.overdueCount > 0 and (', %d overdue'):format(biz.overdueCount) or '', money(biz.paidWeek)), icon = 'building', arrow = true,
-            onSelect = function() businessMenu(biz, 'bb_bill_main') end }
+    local options = { { title = 'Bill someone', description = 'Charge a person near you', icon = 'file-signature', arrow = true, onSelect = sendBill } }
+    -- only what there is something in
+    if #m.open > 0 then
+        local owe, overdue = 0, 0
+        for _, b in ipairs(m.open) do owe = owe + b.amount if b.overdue then overdue = overdue + 1 end end
+        options[#options + 1] = { title = ('Pay my bills · %s'):format(money(owe)), description = ('%d to pay%s'):format(#m.open, overdue > 0 and (', %d late'):format(overdue) or ''),
+            icon = overdue > 0 and 'triangle-exclamation' or 'wallet', iconColor = overdue > 0 and '#E5484D' or nil, arrow = true, onSelect = function() toPay(m.open, 'bb_bill_main') end }
     end
-    for _, j in ipairs(m.priceJobs or {}) do
-        options[#options + 1] = { title = j.label .. ' · price list', description = 'What your staff can tap when they send a bill', icon = 'tags', arrow = true,
-            onSelect = function() priceParent = 'bb_bill_main' priceMenu(j.job) end }
+    if #m.sent > 0 then
+        local waiting = 0
+        for _, b in ipairs(m.sent) do if b.status == 'open' then waiting = waiting + 1 end end
+        options[#options + 1] = { title = 'Bills I sent', description = waiting > 0 and ('%d not paid yet'):format(waiting) or 'None waiting to be paid', icon = 'paper-plane', arrow = true,
+            onSelect = function() sentList(m.sent, 'bb_bill_main') end }
+    end
+    -- bosses: one row for each business, with its bills and prices inside
+    local places, at = {}, {}
+    local function place(job, label)
+        if not at[job] then at[job] = { label = label } places[#places + 1] = at[job] end
+        return at[job]
+    end
+    for _, biz in ipairs(m.business) do place(biz.job, biz.label).biz = biz end
+    for _, j in ipairs(m.priceJobs or {}) do place(j.job, j.label).job = j.job end
+    for _, p in ipairs(places) do
+        local late = p.biz and p.biz.overdueCount or 0
+        options[#options + 1] = { title = p.label, description = (p.biz and p.job and 'Bills and prices' or p.biz and 'Bills' or 'Prices') .. (late > 0 and (' · %d late'):format(late) or ''),
+            icon = 'building', arrow = true, onSelect = function() businessMenu(p) end }
     end
     lib.registerContext({ id = 'bb_bill_main', title = 'Billing', options = options })
     lib.showContext('bb_bill_main')
