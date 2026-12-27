@@ -251,12 +251,60 @@ async function move(out, n) {
   A.busy = false; A.mode = 'done'; draw();
   receipt(out, n);
 }
-/* a banknote: border, fine lines, seal. Each value has its own colour: [paper, ink] */
-const INK = { 100: ['#CFD8C4', '#36573D'], 50: ['#E3CFC9', '#7A3B33'], 20: ['#D5DCBC', '#55652A'], 10: ['#EADBB6', '#80591A'], 5: ['#D8D0E0', '#574070'], 1: ['#DADAD2', '#4A4F4C'] };
-const note = (v) => {
-  const [p, k] = INK[v], num = (x, y, a) => `<text x="${x}" y="${y}" text-anchor="${a}">${v}</text>`;
-  return `<svg viewBox="0 0 160 88" aria-hidden="true"><rect width="160" height="88" fill="${p}"/><g fill="none" stroke="${k}" stroke-opacity=".45" stroke-width=".6">${Array.from({ length: 15 }, (_, l) => `<path d="M8 ${10 + l * 4.8}Q44 ${2 + l * 4.8} 80 ${10 + l * 4.8}T152 ${10 + l * 4.8}"/>`).join('')}</g><rect x="5" y="5" width="150" height="78" fill="none" stroke="${k}" stroke-width="3"/><rect x="9.500" y="9.500" width="141" height="69" fill="none" stroke="${k}"/><ellipse cx="80" cy="44" rx="24" ry="29" fill="${p}" stroke="${k}" stroke-width="2"/><text x="80" y="58" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="40" fill="${k}">$</text><circle cx="127" cy="44" r="10" fill="${k}" opacity=".6"/><g fill="${k}" font-family="Georgia,serif" font-weight="700" font-size="15">${num(13, 25, 'start')}${num(147, 25, 'end')}${num(13, 74, 'start')}${num(147, 74, 'end')}</g></svg>`;
-};
+/* A banknote, drawn once per value and reused as a picture (380 x 162, the shape of a real bill). San Andreas money, not a copy of
+   any real note. Each value: [words, tint of the paper's middle, colour of the big number] */
+const BILLS = { 100: ['ONE HUNDRED', '#A9C3CF', '#8A6A2C'], 50: ['FIFTY', '#D3AFA6', '#7C3A3A'], 20: ['TWENTY', '#D9C79A', '#2F6B45'], 10: ['TEN', '#E0B98C', '#A0561F'], 5: ['FIVE', '#C2B1CF', '#5E4380'], 1: ['ONE', '#C3CDB4', '#2E4A36'] };
+const bills = {};
+function bill(v) {
+  if (bills[v]) return bills[v];
+  const [words, tint, big] = BILLS[v], ink = '#26382C', green = '#2C6A48', T = Math.PI * 2;
+  let seed = v * 7919 + 13;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const path = (n, f) => { let d = ''; for (let k = 0; k <= n; k++) { const [x, y] = f(k / n); d += (k ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return d; };
+  // engraved lace, the kind printed behind the numbers
+  const lace = (cx, cy, rx, ry, petals, w = 0.55) => [0, 1, 2].map((q) => `<path d="${path(300, (t) => { const a = t * T, r = 0.72 + 0.28 * Math.cos(petals * a + q * 2.1); return [cx + rx * r * Math.cos(a), cy + ry * r * Math.sin(a)]; })}" fill="none" stroke="${ink}" stroke-width="${w}"/>`).join('');
+  const waves = Array.from({ length: 30 }, (_, l) => `<path d="${path(60, (t) => [22 + t * 336, 24 + l * 4 + 5 * Math.sin(t * T * 2 + l * 0.32)])}"/>`).join('');
+  const edge = (y) => Array.from({ length: 3 }, (_, q) => `<path d="${path(260, (t) => [14 + t * 352, y + 3.6 * Math.sin(t * T * 22 + q * 2.1)])}"/>`).join('');
+  const side = (x) => Array.from({ length: 3 }, (_, q) => `<path d="${path(110, (t) => [x + 3.6 * Math.sin(t * T * 9 + q * 2.1), 14 + t * 134])}"/>`).join('');
+  const txt = (x, y, size, t, more = '') => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" ${more}>${t}</text>`;
+  const corner = (x, y, size) => `${lace(x, y, size * 1.12, size * 0.72, 11)}${txt(x, y + size * 0.3, size * 0.88, v, `fill="#EEF0DF" stroke="${ink}" stroke-width="3" paint-order="stroke" font-weight="700"`)}`;
+  const teeth = (cx, cy, r, n) => { let d = ''; for (let k = 0; k < n * 2; k++) { const a = (k / n) * Math.PI, q = k % 2 ? r : r * 0.88; d += (k ? 'L' : 'M') + (cx + q * Math.cos(a)).toFixed(1) + ' ' + (cy + q * Math.sin(a)).toFixed(1); } return d + 'Z'; };
+  const seal = (cx, cy, c, inside) => `<path d="${teeth(cx, cy, 17, 30)}" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="${cx}" cy="${cy}" r="11.500" fill="none" stroke="${c}"/>${inside}`;
+  const serial = 'LS ' + String(Math.floor(rnd() * 9e7) + 1e7) + ' ' + 'ABCDEFGH'[Math.floor(rnd() * 8)];
+  const hatch = (id, gap, w, turn) => `<pattern id="${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${turn})"><path d="M0 0H${gap}" stroke="${ink}" stroke-width="${w}"/></pattern>`;
+  // the portrait: flat tones, each one built from engraving lines
+  const face = `<g clip-path="url(#ov)"><rect x="140" y="20" width="100" height="120" fill="#D3D8C2"/><rect x="140" y="20" width="100" height="120" fill="url(#h1)"/>
+    <path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="#5E6E60"/><path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="url(#h3)"/>
+    <path d="M177 98h26v11l-13 15-13-15z" fill="#D9DCC9"/><path d="M177 98h26v9c-8 5-18 5-26 0z" fill="url(#h2)"/><path d="M177 106l13 16-9 10-10-22zM203 106l-13 16 9 10 10-22z" fill="#F0F1E4" stroke="${ink}" stroke-width=".9"/><path d="M186 119h8l3 21h-14z" fill="${ink}"/>
+    <path d="M169 66c0-20 9-29 21-29s21 9 21 29c0 8-1 15-4 22-4 9-10 15-17 15s-13-6-17-15c-3-7-4-14-4-22z" fill="#E6E8D8" stroke="${ink}" stroke-width=".9"/>
+    <path d="M197 40c9 4 14 12 14 26 0 8-1 15-4 22-4 9-10 15-17 15 9-9 12-20 12-32 0-13-2-23-5-31z" fill="url(#h2)"/><path d="M169 66c0 8 1 15 4 22l4 6c-2-10-4-18-4-28zM180 95q10 5 20 0l-4 6q-6 3-12 0z" fill="url(#h2)"/>
+    <path d="M165 72c-5-26 6-43 26-43 19 0 29 15 24 43l-4-1c1-12-3-20-10-25-9 4-20 4-26 1-4 6-6 13-6 24z" fill="#3B4A3F"/><path d="M168 60c0-17 9-27 23-27M173 52c2-9 9-15 19-15M212 62c1-13-5-23-14-27" fill="none" stroke="#C9CFBA" stroke-width=".9"/>
+    <path d="M174 66q6-4 12-1M194 65q6-3 12 1" fill="none" stroke="${ink}" stroke-width="2.2"/><path d="M175 71q5-4 10 0q-5 3-10 0zM195 71q5-4 10 0q-5 3-10 0z" fill="#F3F4EA" stroke="${ink}" stroke-width=".9"/><circle cx="180" cy="71" r="1.900" fill="${ink}"/><circle cx="200" cy="71" r="1.900" fill="${ink}"/>
+    <path d="M190 69c0 6-3 10-4 13q4 3 8 0" fill="none" stroke="${ink}" stroke-width="1"/><path d="M182 90q8-3 16 0q-8 4-16 0z" fill="${ink}"/><path d="M185 95h10" stroke="${ink}" stroke-width=".7"/></g>`;
+  const words2 = `${words} DOLLAR${v > 1 ? 'S' : ''}`;
+  const plate = Math.max(66, words2.length * 5.1);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="324" viewBox="0 0 380 162"><defs>
+    <linearGradient id="pp" x2="1"><stop stop-color="#D5DAC4"/><stop offset=".3" stop-color="#E4E5D2"/><stop offset=".52" stop-color="${tint}"/><stop offset=".75" stop-color="#E2E4D1"/><stop offset="1" stop-color="#CED5BD"/></linearGradient>
+    <linearGradient id="fold" x2="1"><stop stop-color="#000" stop-opacity=".16"/><stop offset=".05" stop-opacity="0"/><stop offset=".485" stop-opacity="0"/><stop offset=".5" stop-opacity=".09"/><stop offset=".506" stop-color="#fff" stop-opacity=".17"/><stop offset=".53" stop-color="#fff" stop-opacity="0"/><stop offset=".95" stop-opacity="0"/><stop offset="1" stop-opacity=".18"/></linearGradient>
+    <filter id="wear" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="4" seed="${v}"/><feColorMatrix values="0 0 0 0 .22 0 0 0 0 .2 0 0 0 0 .12 .9 0 0 0 -.38"/></filter>
+    <filter id="fib" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".5 .9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .2 0 0 0 0 .22 0 0 0 0 .15 .8 0 0 0 -.33"/></filter>
+    <clipPath id="ov"><ellipse cx="190" cy="80" rx="41" ry="53"/></clipPath>${hatch('h1', 2.6, 0.55, 0)}${hatch('h2', 2.1, 0.8, 38)}${hatch('h3', 2.4, 1.2, -42)}</defs>
+    <rect width="380" height="162" fill="url(#pp)"/><g fill="none" stroke="${green}" stroke-width=".45" opacity=".5">${waves}</g>
+    ${v === 100 ? '<rect x="246" width="9" height="162" fill="#3C6FA6" opacity=".75"/><path d="M250.500 4V160" stroke="#BFD9F2" stroke-width="3" stroke-dasharray="4 7" opacity=".8"/>' : v > 1 ? '<rect x="126" width="2.500" height="162" fill="#3B5446" opacity=".28"/>' : ''}
+    <g fill="none" stroke="${ink}" stroke-width=".8">${edge(13)}${edge(149)}${side(13)}${side(367)}</g><rect x="7.500" y="7.500" width="365" height="147" fill="none" stroke="${ink}" stroke-width="1.300"/><rect x="19" y="19" width="342" height="124" fill="none" stroke="${ink}" stroke-width=".9"/>
+    <ellipse cx="190" cy="80" rx="46" ry="58" fill="#DDE0CD" stroke="${ink}" stroke-width="1.100"/><ellipse cx="190" cy="80" rx="43.500" ry="55.500" fill="none" stroke="${ink}" stroke-width="2.200" stroke-dasharray="1 1.300"/>${face}<ellipse cx="190" cy="80" rx="41" ry="53" fill="none" stroke="${ink}" stroke-width="1.200"/>
+    <g font-family="Georgia,'Times New Roman',serif" fill="${ink}"><rect x="96" y="8" width="188" height="13" fill="#DDE0CC" stroke="${ink}" stroke-width=".8"/>${txt(190, 18, 9.5, 'SAN ANDREAS RESERVE NOTE', 'font-weight="700" letter-spacing="1"')}
+      <path d="M${190 - plate} 129h${plate * 2}l7 9-7 9h-${plate * 2}l-7-9z" fill="#DDE0CC" stroke="${ink}"/>${txt(190, 142.5, 11.5, words2, 'font-weight="700" letter-spacing="1.200"')}
+      ${seal(94, 94, ink, `<path transform="translate(12 10)" d="M82 75l2.600 6 6.400.5-4.900 4.200 1.500 6.300-5.600-3.400-5.600 3.400 1.500-6.300-4.900-4.200 6.400-.5z" stroke="none"/>`)}
+      <g fill="${green}">${txt(271, 103, 38, v, `font-weight="700" fill="${big}" opacity=".42"`)}${seal(324, 87, green, '<path transform="translate(26 3)" d="M298 75v17M291 79h14M291 79l-3 7h6zM305 79l-3 7h6zM293 93h10" fill="none" stroke="' + green + '" stroke-width="1.300"/>')}</g>
+      <g fill="${green}" font-family="'Courier New',monospace" font-weight="700">${txt(295, 65, 9.5, serial)}${txt(105, 122, 9.5, serial)}</g>
+      ${txt(94, 65, 5.4, 'LEGAL TENDER FOR ALL DEBTS')}${txt(94, 71.5, 5.4, 'PUBLIC, PRIVATE AND SHADY')}
+      <g fill="none" stroke="${ink}" stroke-width=".9"><path d="M246 114c4-10 8-8 5-1s5-7 8-4 2 4 9-1 3 3 9 0"/></g>${txt(262, 122.5, 4.8, 'Mayor of Los Santos')}
+      ${corner(44, 36, 27)}${corner(336, 36, 27)}${corner(40, 128, 21)}${corner(338, 127, 25)}</g>
+    <rect width="380" height="162" filter="url(#fib)" opacity=".5"/><rect width="380" height="162" filter="url(#wear)" opacity=".55"/><rect width="380" height="162" fill="url(#fold)"/></svg>`;
+  return (bills[v] = 'data:image/svg+xml,' + encodeURIComponent(svg));
+}
+const note = (v) => `<img src="${bill(v)}" alt="" draggable="false">`;
 /* the notes for an amount, biggest first; at most 10 are drawn, and the smallest one always is */
 function notesFor(n) {
   const list = [];
@@ -265,8 +313,8 @@ function notesFor(n) {
   return list.length > 10 ? Array(10 - small.length).fill(100).concat(small) : list;
 }
 /* inside .am-tray, whose top edge is the shutter: x, y = the note's middle */
-const lay = (x, y, tilt, turn, size = 1) => ({ transform: `translate(${x - 75}px,${y - 41}px) rotateX(${tilt}deg) rotateZ(${turn}deg) scale(${size})` });
-const fan = (k, n, w = 1) => (k - (n - 1) / 2) * w;
+const lay = (x, y, tilt, turn, size = 1) => ({ transform: `translate(${x - 97}px,${y - 41}px) rotateX(${tilt}deg) rotateZ(${turn}deg) scale(${size})` });
+const fan = (k, n, w = 1) => (k - (n - 1) / 2 + ((k * 37) % 5 - 2) * 0.16) * w; // a little uneven, like real notes
 const flick = () => { tone(1900, 16, 0.025, 'square'); tone(260, 34, 0.04, 'triangle', 8); };
 function lays(list) {
   const t = $a('.am-tray');
