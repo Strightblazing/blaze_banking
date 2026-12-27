@@ -5,6 +5,8 @@
 - **Pick your bank:** `Config.bank` = `fleeca`, `maze`, `lombank`, `pacific`, `blaine` or `liberty`. It sets the name, colours and mark in
   the app, on the ATM and on the cards. Edit them or add your own in `Config.banks`; `Config.bankName` still overrides the name.
   The default is now Fleeca instead of Blaze Banking.
+- **New Overview:** your card next to the balance, one row of actions (Send, Pay a bill, Save, Deposit, Withdraw), a slim line for waiting
+  paychecks and icons on your other accounts. Cash on hand in the menu shows the amount only.
 - **Ordering a card:** four designs to pick from, a card you can tilt and flip, a daily ATM limit, and you hold a button to
   burn the card in. Designs are looks only and their prices are in `Config.cards.designs`.
 - **First card:** put cash in while you set it up (`openingDeposit`), then an animated welcome with your bank name.

@@ -303,3 +303,16 @@ input,select,textarea{font-family:inherit}
 .toast{position:fixed;right:28px;bottom:28px;max-width:380px;padding:14px 18px;border-radius:14px;font-size:14px;z-index:30;background:#12291F;border:1px solid #2B5A44;color:#DFF7EC}
 .toast.bad{background:#2A1610;border-color:#5A2E1C;color:#FFE2D4}
 .warnbox{padding:14px 16px;border-radius:12px;background:var(--emberBg);color:#FFC6A6;font-size:14px}
+
+/* overview: balance with the card, action row; the maker's mark under the menu */
+.side{gap:18px;padding-bottom:14px}
+.maker{height:22px;align-self:flex-end;margin:-6px 6px 0 0;opacity:.6}
+.cashbox.slim{flex-direction:row;justify-content:space-between;align-items:center;padding:12px 16px}.cashbox.slim b{font-size:19px;font-weight:600}
+.held{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px}.held b{font-size:17px}.held-i{display:flex;color:var(--in)}
+.hero.bal{position:relative;overflow:hidden;gap:24px;padding:26px 28px 24px;background:linear-gradient(115deg,var(--heroBg) 30%,var(--glow2))}
+.rose{position:absolute;right:-90px;top:-130px;width:520px;height:520px;fill:none;stroke:var(--emberSoft);stroke-width:.7;opacity:.13;pointer-events:none}
+.bal-t{position:relative;display:flex;align-items:flex-start;gap:20px}.bal-t .big{font-size:52px;line-height:1.15}
+.bal-c{--w:216px;position:relative;flex:none;width:216px;height:136px;padding:0;border:0;background:none;transition:transform .2s}.bal-c:hover{transform:translateY(-4px)}
+.acts{position:relative;display:flex;gap:10px}.act{flex:1;min-width:0;min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:12px;border:1px solid #ffffff1a;background:#0b0e1373;color:var(--text);font-size:13px;font-weight:600;white-space:nowrap}
+.act:hover{border-color:var(--ember)}.act svg{color:var(--emberSoft)}.act.on{background:var(--ember);border-color:var(--ember);color:var(--emberInk)}.act.on svg{color:inherit}
+.ac-i{flex:none;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--emberBg);color:var(--emberSoft)}

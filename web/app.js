@@ -174,7 +174,7 @@ function draw() {
 
 function sidebarShell(sub, items, foot = '') {
   return `<aside class="side"><div class="brand"><div class="logo"><span style="color:var(--emberInk)">${Brand.mark(24)}</span></div><div><b class="num">${esc(D().bankName || Brand.name)}</b><small>${esc(String(sub || '').replace((D().bankName || Brand.name) + ' · ', ''))}</small></div></div>
-    <nav class="navs" aria-label="Sections">${items}</nav>${foot}</aside>`;
+    <nav class="navs" aria-label="Sections">${items}</nav>${foot}<img class="maker" src="mark.png" alt=""></aside>`;
 }
 const navBtn = (id, label, icon, on, badge, attr = 'tab') => `<button class="nav${on ? ' on' : ''}" data-a="${attr}" data-v="${id}">${ico(icon)}<span>${esc(label)}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
 
@@ -185,8 +185,7 @@ function bankNav() {
     f.bills && ['bills', 'Bills', 'bill', bills], f.savings && ['savings', 'Savings', 'save'], f.cards && ['cards', 'Cards', 'card'], ['accounts', 'Accounts & members', 'users'],
     d.government && ['city', 'City books', 'city']].filter(Boolean).map((x) => navBtn(x[0], x[1], x[2], S.tab === x[0], x[3])).join('');
   const boss = (d.bossOf || []).map((b) => navBtn(b.job, `Society · ${b.label}`, 'boss', false, 0, 'society')).join('');
-  const foot = `<div class="cashbox"><div class="label">Cash on hand</div><div class="num" style="font-size:24px;font-weight:600">${fmt(d.player && d.player.cash)}</div>
-    <div class="gap8"><button class="btn sm" style="flex:1" data-a="deposit">Deposit</button><button class="btn sm" style="flex:1" data-a="withdraw">Withdraw</button></div></div>`;
+  const foot = `<div class="cashbox slim"><span class="s13 muted">Cash on hand</span><b class="num">${fmt(d.player && d.player.cash)}</b></div>`;
   return sidebarShell(d.branch || 'Bank', items + (boss ? `<div class="label" style="margin:14px 14px 4px">Boss</div>${boss}` : ''), foot);
 }
 
@@ -205,13 +204,12 @@ function header() {
 function heldBanner() {
   const h = D().heldPay;
   if (!h || !h.count) return '';
-  return `<section class="hero green" style="flex-direction:row;align-items:center;gap:20px;padding:20px 24px">
-    <div class="grow"><div class="s13" style="color:#9FE6C8">Paychecks waiting for you</div>
-      <div class="num" style="font-size:30px;font-weight:600;margin-top:4px">${fmt(h.total)}</div>
-      <div class="small faint">${h.count === 1 ? '1 paycheck' : h.count + ' paychecks'}${h.oldest ? ' · oldest ' + when(h.oldest) : ''}</div></div>
-    <button class="btn pri" data-a="collectPay" data-v="bank">Deposit to checking</button><button class="btn" data-a="collectPay" data-v="cash">Take as cash</button></section>`;
+  return `<section class="held"><span class="held-i">${ico('stub', 20)}</span><div class="grow"><b class="num">${fmt(h.total)}</b> in ${h.count === 1 ? '1 paycheck' : h.count + ' paychecks'} waiting for you${h.oldest ? `<span class="faint"> · oldest ${when(h.oldest)}</span>` : ''}</div>
+    <button class="btn pri sm" data-a="collectPay" data-v="bank">Deposit to checking</button><button class="btn sm" data-a="collectPay" data-v="cash">Take as cash</button></section>`;
 }
 
+/* the banknote rosette behind the balance (same as the ATM's waiting screen) */
+const ROSE = [0, 1, 2, 3].map((q) => { let d = ''; for (let k = 0; k <= 420; k++) { const a = (k / 420) * Math.PI * 2, w = 190 + 52 * Math.cos(9 * a + q * 1.57) + 16 * Math.cos(27 * a); d += (k ? 'L' : 'M') + (w * Math.cos(a)).toFixed(1) + ' ' + (w * Math.sin(a)).toFixed(1); } return `<path d="${d}Z"/><path d="${d}Z" transform="scale(.66) rotate(10)"/><path d="${d}Z" transform="scale(.36)"/>`; }).join('');
 function vOverview() {
   const d = D(), acc = accById(S.acct) || personal();
   const others = accounts().filter((a) => a.id !== acc.id);
@@ -233,16 +231,15 @@ function vOverview() {
   const cardTxt = (d.cards || []).find((c) => c.account === acc.id && c.kind === 'personal' && c.holderIsMe);
   return `<div class="stack">${heldBanner()}
   <div class="row">
-    <section class="hero" style="flex:2"><div class="between" style="align-items:flex-start"><div>
-      <div class="s13" style="color:var(--tint)">${esc(acctLabel(acc))} · ${esc(acc.number || '')}</div>
+    <section class="hero bal" style="flex:2"><svg class="rose" viewBox="-260 -260 520 520" aria-hidden="true">${ROSE}</svg>
+      <div class="bal-t"><div class="grow"><div class="s13" style="color:var(--tint)">${esc(acctLabel(acc))} · ${esc(acc.number || '')}</div>
       <div class="num big" style="margin-top:6px">${fmt(acc.balance)}</div>
       <div class="s13 ${week >= 0 ? 'in' : 'out'}" style="margin-top:4px">${week >= 0 ? '+' : '−'} ${fmt(Math.abs(week))} this week</div></div>
-      ${cardTxt ? `<div class="small" style="color:var(--tint);padding:6px 10px;border-radius:8px;background:var(--emberBg)">Debit ·· ${esc(cardTxt.last4)}</div>` : ''}</div>
-      <div class="gap10"><button class="btn pri" data-a="tab" data-v="transfers">Send money</button>${d.features.bills ? '<button class="btn" data-a="tab" data-v="bills">Pay a bill</button>' : ''}
-      ${sv && acc.id !== sv.id ? '<button class="btn" data-a="toSavings">Move to savings</button>' : ''}${d.features.cards ? '<button class="btn" data-a="tab" data-v="cards">Manage cards</button>' : ''}
-      ${acc.canDeposit ? `<button class="btn" data-a="deposit" data-v="${esc(acc.id)}">Deposit</button>` : ''}${acc.canWithdraw ? `<button class="btn" data-a="withdraw" data-v="${esc(acc.id)}">Withdraw</button>` : ''}</div>
+      ${cardTxt ? `<button class="bal-c" data-a="tab" data-v="cards" aria-label="Manage cards">${Cards.face(cardTxt)}</button>` : ''}</div>
+      <div class="acts">${[['Send', 'M4 12h15M13 6l6 6-6 6', 'data-a="tab" data-v="transfers"', true], d.features.bills && ['Pay a bill', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', 'data-a="tab" data-v="bills"'], sv && acc.id !== sv.id && ['Save', 'M4 17l5-6 4 3 7-9M15 5h5v5', 'data-a="toSavings"'],
+        acc.canDeposit && ['Deposit', 'M12 3v11M7 9.500l5 5 5-5M4 20h16', `data-a="deposit" data-v="${esc(acc.id)}"`], acc.canWithdraw && ['Withdraw', 'M12 15V4M7 8.500l5-5 5 5M4 20h16', `data-a="withdraw" data-v="${esc(acc.id)}"`]].filter(Boolean).map(([t, p, at, on]) => `<button class="act${on ? ' on' : ''}" ${at}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>${t}</button>`).join('')}</div>
     </section>
-    <section style="flex:1;display:flex;flex-direction:column;gap:12px">${others.slice(0, 4).map((a) => `<button class="pick" style="flex:1" data-a="selAcct" data-v="${esc(a.id)}"><div class="grow"><div style="font-size:14px;font-weight:500">${esc(acctLabel(a))}</div><div class="small faint">${esc(kindLabel(a))}${a.role === 'boss' ? ' · boss' : ''}</div></div><div class="num" style="font-size:18px;font-weight:600">${fmt(a.balance)}</div></button>`).join('') || '<div class="card faint s13">Shared and savings accounts show here. Open one at Pacific Standard or Blaine County Savings.</div>'}</section>
+    <section style="flex:1;display:flex;flex-direction:column;gap:12px">${others.slice(0, 4).map((a) => `<button class="pick" style="flex:1" data-a="selAcct" data-v="${esc(a.id)}"><span class="ac-i">${ico(({ savings: 'save', shared: 'users', society: 'boss' })[a.kind] || 'card', 18)}</span><div class="grow"><div style="font-size:14px;font-weight:500">${esc(acctLabel(a))}</div><div class="small faint">${esc(kindLabel(a))}${a.role === 'boss' ? ' · boss' : ''}</div></div><div class="num" style="font-size:18px;font-weight:600">${fmt(a.balance)}</div></button>`).join('') || '<div class="card faint s13">Shared and savings accounts show here. Open one at Pacific Standard or Blaine County Savings.</div>'}</section>
   </div>
   <div class="row">
     <section class="card" style="flex:3"><div class="between"><h2>Money in and out · last 14 days</h2><div class="legend"><span><i style="background:var(--good)"></i>In</span><span><i style="background:var(--out)"></i>Out</span></div></div>
