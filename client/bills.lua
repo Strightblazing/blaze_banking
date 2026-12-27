@@ -5,7 +5,6 @@
 --   /bills  straight to your bills to pay
 -- The app's Bills tab shows the same bills.
 local BL = Config.bills or {}
-if BL.enabled == false or BL.own == false then return end
 
 local function money(n) return '$' .. lib.math.groupdigits(math.floor(n or 0)) end
 local function notify(msg, kind) lib.notify({ title = 'Bills', description = msg, type = kind or 'inform' }) end
@@ -364,6 +363,7 @@ end
 -- Price list (bosses): every change is saved right away
 ---------------------------------------------------------------------------
 local priceMenu, priceGroup -- forward
+local priceParent = 'bb_bill_main' -- the menu the price list goes back to
 
 local function savePrices(d, list)
     local ok, msg = lib.callback.await('blaze_banking:server:savePrices', false, d.job, list)
@@ -453,7 +453,7 @@ priceMenu = function(job)
             priceMenu(job)
         end }
     end
-    lib.registerContext({ id = 'bb_price_main', title = d.label .. ' · price list', menu = 'bb_bill_main', options = options })
+    lib.registerContext({ id = 'bb_price_main', title = d.label .. ' · price list', menu = priceParent, options = options })
     lib.showContext('bb_price_main')
 end
 
@@ -481,14 +481,18 @@ mainMenu = function()
     end
     for _, j in ipairs(m.priceJobs or {}) do
         options[#options + 1] = { title = j.label .. ' · price list', description = 'What your staff can tap when they send a bill', icon = 'tags', arrow = true,
-            onSelect = function() priceMenu(j.job) end }
+            onSelect = function() priceParent = 'bb_bill_main' priceMenu(j.job) end }
     end
     lib.registerContext({ id = 'bb_bill_main', title = 'Billing', options = options })
     lib.showContext('bb_bill_main')
 end
 
-RegisterCommand(BL.command or 'bill', function() mainMenu() end, false)
-RegisterCommand(BL.payCommand or 'bills', function() toPay() end, false)
+--- /bankadmin opens any job's list
+function OpenPriceList(job, parent)
+    priceParent = parent
+    priceMenu(job)
+end
+
 exports('OpenBilling', function() mainMenu() end)
 exports('SendBill', sendBill)
 exports('OpenBills', function() toPay() end)
@@ -507,6 +511,10 @@ RegisterNetEvent('blaze_banking:client:billReminder', function(b)
 end)
 
 CreateThread(function()
+    Settings.wait() -- the names can be changed in /bankadmin
+    RegisterCommand(BL.command or 'bill', function() mainMenu() end, false)
+    RegisterCommand(BL.payCommand or 'bills', function() toPay() end, false)
+    if BL.enabled == false or BL.own == false then return end
     TriggerEvent('chat:addSuggestion', '/' .. (BL.command or 'bill'), 'Billing: send a bill, pay yours, see your business\'s bills')
     TriggerEvent('chat:addSuggestion', '/' .. (BL.payCommand or 'bills'), 'Your open bills')
 end)

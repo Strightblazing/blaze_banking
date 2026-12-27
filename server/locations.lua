@@ -29,7 +29,7 @@ local function packed()
         end
         return out
     end
-    return { atms = pack(Locations.atms), branches = pack(Locations.branches) }
+    return { atms = pack(Locations.atms), branches = pack(Locations.branches), hidden = Config.hiddenBranches }
 end
 
 local function broadcast() TriggerClientEvent('blaze_banking:client:locations', -1, packed()) end
@@ -52,7 +52,7 @@ function Locations.branch(id)
     local n = type(id) == 'string' and tonumber(id:match('^cfg:(%d+)$'))
     if n then
         local p = Config.peds[n]
-        return p and { label = p.label, coords = p.coords, createAccounts = p.createAccounts == true } or nil
+        return p and not Config.hiddenBranches[Settings.branchKey(p)] and { label = p.label, coords = p.coords, createAccounts = p.createAccounts == true } or nil
     end
     for _, b in ipairs(Locations.branches) do if b.id == id then return b end end
 end
@@ -60,7 +60,9 @@ end
 ---------------------------------------------------------------------------
 -- Creator (admins). The command is restricted to CR.group (ace: command.<name>); every save is checked again here.
 ---------------------------------------------------------------------------
-local function isAdmin(src) return IsPlayerAceAllowed(src, 'command.' .. (CR.command or 'bankcreator')) end
+local function isAdmin(src)
+    return Settings.isAdmin(src) or (CR.enabled ~= false and IsPlayerAceAllowed(src, 'command.' .. (CR.command or 'bankcreator')))
+end
 
 local function who(src)
     local P = GetPlayerObject(src)
@@ -70,9 +72,27 @@ end
 local function modelOk(kind, model)
     if type(model) ~= 'string' or #model > 64 or not model:match('^[%w_]+$') then return false end
     if kind ~= 'atm' then return true end
-    for _, m in ipairs(CR.atmProps or {}) do if m == model then return true end end
+    for _, m in ipairs(Settings.atmProps()) do if m == model then return true end end
     return false
 end
+
+--- Turn a branch from config.lua off (or on again)
+local function hide(src, n, off)
+    local flags = Settings.get('hiddenBranches') or {}
+    local key = Settings.branchKey(Config.peds[n])
+    if (flags[key] == true) == off then return true end
+    flags[key] = off or nil
+    return Settings.save(src, { { path = 'hiddenBranches', value = flags } }, ('%s the branch %s'):format(off and 'Turned off' or 'Turned on', Config.peds[n].label or n))
+end
+
+lib.callback.register('blaze_banking:server:creatorHide', function(src, id, off)
+    if not isAdmin(src) then return false, 'Admins only.' end
+    local n = tonumber(tostring(id or ''):match('^cfg:(%d+)$'))
+    if not n or not Config.peds[n] then return false, 'That branch is gone.' end
+    local ok, msg = hide(src, n, off == true)
+    broadcast()
+    return ok, msg
+end)
 
 local function cleanLabel(v) return v and Bank.clean(tostring(v)):sub(1, 64) or nil end
 
@@ -85,6 +105,11 @@ lib.callback.register('blaze_banking:server:creatorSave', function(src, d)
     if not (x and y and z) then return false, 'No position.' end
     if #(GetEntityCoords(GetPlayerPed(src)) - vector3(x, y, z)) > 60.0 then return false, 'Too far from you.' end
     local label = cleanLabel(d.label) or (kind == 'atm' and 'ATM' or 'Bank')
+    local fileNo = d.id and tonumber(tostring(d.id):match('^cfg:(%d+)$')) -- a branch from config.lua: the changed copy takes its place
+    if fileNo then
+        if kind ~= 'branch' or not Config.peds[fileNo] then return false, 'That branch is gone.' end
+        d.id = nil
+    end
     local opts = json.encode({ createAccounts = d.createAccounts == true, blip = d.blip ~= false })
     if d.id then
         local dbId = tonumber(tostring(d.id):match('^db:(%d+)$'))
@@ -93,6 +118,7 @@ lib.callback.register('blaze_banking:server:creatorSave', function(src, d)
     else
         MySQL.insert.await('INSERT INTO blaze_bank_locations (kind, model, x, y, z, h, label, opts, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             { kind, model, x, y, z, h, label, opts, who(src), os.time() })
+        if fileNo then hide(src, fileNo, true) end
     end
     print(('^6[blaze_banking]^7 Blaze Banking: %s %s %s "%s" at %.1f, %.1f, %.1f'):format(who(src), d.id and 'moved/edited' or 'placed', kind, label, x, y, z))
     load()

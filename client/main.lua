@@ -1,6 +1,6 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE) | fork of Renewed-Banking (see NOTICE.md)
 local isOpen = false
-local progressBar = Config.progressbar == 'circle' and lib.progressCircle or lib.progressBar
+local function progressBar(o) return (Config.progressbar == 'circle' and lib.progressCircle or lib.progressBar)(o) end
 
 -- Blaze HUD, when it runs: hide it (false) or let it come back (true)
 local function showHud(on)
@@ -220,14 +220,21 @@ local function spawnAtm(a)
 end
 
 function InitBanking()
+    Settings.wait() -- client/admin.lua fetches what admins changed
     BankPlaced = lib.callback.await('blaze_banking:server:locations', false) or BankPlaced
     CreatePeds()
+    SendBankLook()
+end
+
+function SendBankLook()
     SendNUIMessage({ action = 'locale', data = { currency = Config.currency, bankName = Config.bankName }, brand = Config.brand })
 end
 
 function CreatePeds()
     if pedSpawned then return end
-    for k, cfg in ipairs(Config.peds) do spawnBranch('cfg:' .. k, cfg) end
+    for k, cfg in ipairs(Config.peds) do
+        if not Config.hiddenBranches[Settings.branchKey(cfg)] then spawnBranch('cfg:' .. k, cfg) end
+    end
     for _, b in ipairs(BankPlaced.branches or {}) do
         spawnBranch(b.id, { model = b.model, coords = vector4(b.x, b.y, b.z, b.h), label = b.label, createAccounts = b.createAccounts, blip = b.blip })
     end
@@ -249,22 +256,34 @@ end
 -- placed locations changed (creator saved or deleted something)
 RegisterNetEvent('blaze_banking:client:locations', function(d)
     BankPlaced = d or { atms = {}, branches = {} }
+    RefreshBranches()
+end)
+
+function RefreshBranches()
     if pedSpawned then
         DeletePeds()
         CreatePeds()
     end
-end)
+end
 
-CreateThread(function()
-    exports.ox_target:addModel(Config.atm.models, { {
+local atmModels = {}
+--- "Use ATM" on every ATM prop (again when an admin adds props)
+function SetAtmTargets()
+    if #atmModels > 0 then exports.ox_target:removeModel(atmModels, 'blaze_banking_atm') end
+    atmModels = Settings.atmModels()
+    exports.ox_target:addModel(atmModels, { {
         name = 'blaze_banking_atm', icon = 'fas fa-credit-card', label = 'Use ATM', distance = 1.5,
         onSelect = function() startOpen('atm') end,
     } })
+end
+CreateThread(function()
+    Settings.wait()
+    SetAtmTargets()
 end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
-    exports.ox_target:removeModel(Config.atm.models, 'blaze_banking_atm')
+    exports.ox_target:removeModel(atmModels, 'blaze_banking_atm')
     DeletePeds()
     if isOpen then SetNuiFocus(false, false) end
 end)

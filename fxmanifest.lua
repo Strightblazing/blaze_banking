@@ -19,11 +19,13 @@ provide 'esx_society'
 shared_scripts {
     '@ox_lib/init.lua',
     'config.lua',
+    'shared/settings.lua', -- every setting /bankadmin can change
 }
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/framework.lua',
+    'server/settings.lua', -- settings changed in game (/bankadmin)
     'server/main.lua',     -- accounts, transactions, Renewed-Banking exports
     'server/economy.lua',  -- Blaze Economy (optional)
     'server/app.lua',      -- app data + deposit / withdraw / transfer / shared accounts
@@ -38,6 +40,7 @@ server_scripts {
     'server/locations.lua', -- ATMs and branches placed with /bankcreator
     'server/wallet.lua',   -- wallet item (Config.wallet)
     'server/reset.lua',    -- /bankreset (admins)
+    'server/admin.lua',    -- /bankadmin: players, department accounts, checks
 }
 
 client_scripts {
@@ -46,6 +49,7 @@ client_scripts {
     'client/main.lua',
     'client/bills.lua',
     'client/creator.lua',
+    'client/admin.lua',    -- /bankadmin menus
 }
 
 ui_page 'web/index.html'

@@ -83,6 +83,7 @@ local function runOne(r)
     local toAccount = Bank.accounts[r.target] ~= nil
     local own = r.target == r.citizenid or (toAccount and Bank.accounts[r.target].creator == r.citizenid)
     local fee = own and 0 or Econ.transferFee(r.amount)
+    if Bank.isFrozen(r.from_account) then return false, 'That account is frozen.' end
     if Bank.balanceOf(nil, r.from_account) < r.amount + fee then return false, 'Not enough money.' end
     if not Bank.takeFrom(nil, r.from_account, r.amount + fee, 'repeating transfer') then return false, 'Not enough money.' end
     if not Bank.putInto(nil, r.target, r.amount, 'repeating transfer') then

@@ -24,7 +24,8 @@ CreateThread(function()
     end
 end)
 
-local DESIGNS = type(C.designs) == 'table' and #C.designs > 0 and C.designs or { { id = 'ember', label = 'Contour', price = 0 } }
+if type(C.designs) ~= 'table' or #C.designs == 0 then C.designs = { { id = 'ember', label = 'Contour', price = 0 } } end
+local DESIGNS = C.designs
 
 local function designOf(id)
     for _, d in ipairs(DESIGNS) do if d.id == id then return d end end
@@ -286,6 +287,7 @@ local function deptUsable(src, r, amount, category)
     if not (allowed.any or allowed[category]) then return false, ('This card isn\'t allowed for %s.'):format((C.categories[category] or category or 'this')) end
     local spent = spentSince(r.id, weekStart())
     if r.week_limit and spent + amount > r.week_limit then return false, ('Weekly limit reached (%s left).'):format(money(math.max(0, r.week_limit - spent))) end
+    if Bank.isFrozen(r.account) then return false, 'The department account is frozen.' end
     if (GetAccountMoney(r.account) or 0) < amount then return false, 'The department account is short.' end
     return true
 end

@@ -87,6 +87,7 @@ local function place(kind, model, start)
 end
 
 local openCreator -- forward
+local parent -- the menu to go back to when /bankadmin opened this
 
 local function save(d)
     local ok, err = lib.callback.await('blaze_banking:server:creatorSave', false, d)
@@ -114,10 +115,10 @@ end
 ---------------------------------------------------------------------------
 -- ATMs
 ---------------------------------------------------------------------------
-local function atmOptions() local o = {} for _, m in ipairs(CR.atmProps or {}) do o[#o + 1] = { value = m, label = m } end return o end
+local function atmOptions() local o = {} for _, m in ipairs(Settings.atmProps()) do o[#o + 1] = { value = m, label = m } end return o end
 
 local function newAtm()
-    local v = lib.inputDialog('Place an ATM', { { type = 'select', label = 'Model', options = atmOptions(), default = (CR.atmProps or {})[1], required = true } })
+    local v = lib.inputDialog('Place an ATM', { { type = 'select', label = 'Model', options = atmOptions(), default = Settings.atmProps()[1], required = true } })
     if not v then return openCreator() end
     local at = place('atm', v[1])
     if at then save({ kind = 'atm', model = v[1], x = at.x, y = at.y, z = at.z, h = at.h, label = street(at.x, at.y, at.z) }) end
@@ -157,6 +158,14 @@ local function branchForm(b)
     })
 end
 
+--- A branch from config.lua can't be deleted here, only turned off
+local function switch(b, off)
+    local ok, msg = lib.callback.await('blaze_banking:server:creatorHide', false, b.id, off)
+    notify(ok and (off and 'Turned off.' or 'Turned on.') or msg or 'Could not save.', ok and 'success' or 'error')
+    Wait(300)
+    openCreator('branches')
+end
+
 local function newBranch()
     local v = branchForm()
     if not v then return openCreator() end
@@ -166,6 +175,13 @@ local function newBranch()
 end
 
 local function branchMenu(b)
+    if b.hidden then
+        lib.registerContext({ id = 'bb_creator_branch', title = b.label or b.id, menu = 'bb_creator_branches', options = {
+            { title = 'Turn on again', icon = 'toggle-on', onSelect = function() switch(b, false) end },
+            { title = 'Teleport here', icon = 'location-arrow', onSelect = function() teleport(b.x, b.y, b.z - 1.0, b.h) end },
+        } })
+        return lib.showContext('bb_creator_branch')
+    end
     lib.registerContext({
         id = 'bb_creator_branch', title = b.label or b.id, menu = 'bb_creator_branches',
         options = {
@@ -181,7 +197,8 @@ local function branchMenu(b)
                 if at then save({ id = b.id, kind = 'branch', label = b.label, model = b.model, createAccounts = b.createAccounts, blip = b.blip, x = at.x, y = at.y, z = at.z, h = at.h }) end
                 openCreator('branches')
             end },
-            { title = 'Delete', icon = 'trash', iconColor = '#E5534B', onSelect = function() remove(b, 'branch') openCreator('branches') end },
+            b.file and { title = 'Turn off', description = 'It comes from config.lua. You can turn it on again', icon = 'toggle-off', onSelect = function() switch(b, true) end }
+                or { title = 'Delete', icon = 'trash', iconColor = '#E5534B', onSelect = function() remove(b, 'branch') openCreator('branches') end },
         },
     })
     lib.showContext('bb_creator_branch')
@@ -198,7 +215,13 @@ local function byDistance(list)
 end
 
 openCreator = function(sub)
-    local atms, branches = byDistance(BankPlaced.atms), byDistance(BankPlaced.branches)
+    local all = {}
+    for _, b in ipairs(BankPlaced.branches or {}) do all[#all + 1] = b end
+    for k, p in ipairs(Config.peds) do
+        all[#all + 1] = { id = 'cfg:' .. k, file = true, hidden = (BankPlaced.hidden or {})[Settings.branchKey(p)] == true, model = p.model, label = p.label,
+            createAccounts = p.createAccounts == true, blip = p.blip, x = p.coords.x, y = p.coords.y, z = p.coords.z, h = p.coords.w }
+    end
+    local atms, branches = byDistance(BankPlaced.atms), byDistance(all)
 
     local atmOpts = { { title = 'Place an ATM', description = 'Aim where it goes', icon = 'plus', iconColor = '#FF7A3D', onSelect = newAtm } }
     for _, a in ipairs(atms) do
@@ -208,16 +231,16 @@ openCreator = function(sub)
 
     local brOpts = { { title = 'Place a bank branch', description = 'A teller you talk to; blip optional', icon = 'plus', iconColor = '#FF7A3D', onSelect = newBranch } }
     for _, b in ipairs(branches) do
-        brOpts[#brOpts + 1] = { title = b.label or 'Bank', description = ('%.0f m away · %s'):format(dist(b.x, b.y, b.z), b.createAccounts and 'opens accounts' or 'no new accounts'),
+        brOpts[#brOpts + 1] = { title = b.label or 'Bank', description = ('%.0f m away · %s'):format(dist(b.x, b.y, b.z), b.hidden and 'turned off' or b.createAccounts and 'opens accounts' or 'no new accounts'),
             icon = 'building-columns', arrow = true, onSelect = function() branchMenu(b) end }
     end
-    lib.registerContext({ id = 'bb_creator_branches', title = ('Placed branches (%d)'):format(#branches), menu = 'bb_creator', options = brOpts })
+    lib.registerContext({ id = 'bb_creator_branches', title = ('Bank branches (%d)'):format(#branches), menu = 'bb_creator', options = brOpts })
 
     lib.registerContext({
-        id = 'bb_creator', title = 'Bank creator',
+        id = 'bb_creator', title = 'ATMs and branches', menu = parent,
         options = {
             { title = 'ATMs', description = ('%d placed · map ATMs work too'):format(#atms), icon = 'credit-card', menu = 'bb_creator_atms', arrow = true },
-            { title = 'Bank branches', description = ('%d placed · %d in config.lua'):format(#branches, #Config.peds), icon = 'building-columns', menu = 'bb_creator_branches', arrow = true },
+            { title = 'Bank branches', description = ('%d, move or change any of them'):format(#branches), icon = 'building-columns', menu = 'bb_creator_branches', arrow = true },
             { title = 'How placing works', description = 'Aim · Scroll rotates (Shift fine) · PgUp/PgDn height · E places · Backspace cancels', icon = 'circle-info', readOnly = true },
         },
     })
@@ -226,5 +249,13 @@ end
 
 RegisterNetEvent('blaze_banking:client:creator', function()
     if placing then return end
+    parent = nil
     openCreator()
 end)
+
+--- From /bankadmin
+function OpenBankCreator(back)
+    if placing then return end
+    parent = back
+    openCreator()
+end

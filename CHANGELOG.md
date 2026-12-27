@@ -5,6 +5,9 @@
 - **Pick your bank:** `Config.bank` = `fleeca`, `maze`, `lombank`, `pacific`, `blaine` or `liberty`. It sets the name, colours and mark in
   the app, on the ATM and on the cards. Edit them or add your own in `Config.banks`; `Config.bankName` still overrides the name.
   The default is now Fleeca instead of Blaze Banking.
+- **/bankadmin:** set up the whole bank in game. Every setting (with search, quick setup and a setup check), ATMs and branches, price lists, players,
+  department accounts, an overview and an admin history. Changes work at once and are saved in the database.
+- **Frozen accounts** now really stop withdrawals, transfers, payroll and department cards.
 - **New Overview:** your card next to the balance, one row of actions (Send, Pay a bill, Save, Deposit, Withdraw), a slim line for waiting
   paychecks and icons on your other accounts. Cash on hand in the menu shows the amount only.
 - **Who can touch the money:** switches per rank, and withdrawing is Not allowed, Daily limit or No limit instead of 0 and -1. Change several

@@ -42,6 +42,9 @@ local function photograph(value, who)
     DeleteEntity(ped)
 end
 
+--- An admin picked other faces: photograph them the next time an ATM opens
+function ResetPortraits() started = false end
+
 --- Called when an ATM opens. Runs once per session, one character at a time.
 function TakePortraits()
     local list = Config.atm.portraits

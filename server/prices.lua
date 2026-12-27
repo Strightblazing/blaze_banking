@@ -59,15 +59,22 @@ function Prices.jobsFor(src)
     return out
 end
 
+--- Admins can change every list, and 'personal' (bills as yourself)
+local function mayEdit(src, job)
+    if Prices.canEdit(src, job) then return true end
+    return Settings.isAdmin(src) and type(job) == 'string' and (job == 'personal' or Bank.accounts[job] ~= nil)
+end
+local function labelOf(job) return job == 'personal' and 'Bills as yourself' or Bank.accountName(job) end
+
 lib.callback.register('blaze_banking:server:priceList', function(src, job)
-    if not Prices.canEdit(src, job) then return false end
+    if not mayEdit(src, job) then return false end
     local list, custom = Prices.get(job)
-    return { job = job, label = Bank.accountName(job), list = list, custom = custom, max = maxPrice(), maxItems = MAX_ITEMS }
+    return { job = job, label = labelOf(job), list = list, custom = custom, max = maxPrice(), maxItems = MAX_ITEMS }
 end)
 
 --- list = nil goes back to the one in config.lua
 lib.callback.register('blaze_banking:server:savePrices', function(src, job, list)
-    if not Prices.canEdit(src, job) then return false, 'Only a boss can change the price list.' end
+    if not mayEdit(src, job) then return false, 'Only a boss can change the price list.' end
     if list == nil then
         MySQL.query.await('DELETE FROM blaze_bank_prices WHERE job = ?', { job })
         saved[job] = nil

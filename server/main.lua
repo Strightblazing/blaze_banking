@@ -203,10 +203,9 @@ local handleTransaction -- forward
 local SCRIPT_NAMES = {
     blaze_bossmenu = 'Boss menu', qbx_management = 'Boss menu', qbx_core = 'City', blaze_economy = 'Blaze Economy',
     blaze_medical = 'Blaze Medical', blaze_fuel = 'Blaze Fuel', blaze_mechanic = 'Blaze Mechanic', lation_shops = 'Shops',
-    ['blaze_banking'] = Config.bankName,
 }
 local function scriptName(res)
-    if not res or res == '' then return Config.bankName end
+    if not res or res == '' or res == RES then return Config.bankName end
     return SCRIPT_NAMES[res] or res
 end
 
@@ -525,6 +524,14 @@ local function accountView(id, acc, access)
     }
 end
 
+--- Frozen by an admin (/bankadmin): money can come in, nobody takes any out at the bank
+function Bank.isFrozen(account)
+    local acc = cachedAccounts[account]
+    if acc then return acc.frozen == true end
+    local p = ensurePlayer(account)
+    return p ~= nil and p.isFrozen == true
+end
+
 function Bank.getAccounts(src)
     local Player = GetPlayerObject(src)
     local cid = GetIdentifier(Player)
@@ -585,6 +592,9 @@ lib.addCommand('givecash', {
     end
 end)
 
-log(('started · %s'):format(Config.bankName))
+CreateThread(function()
+    Settings.wait()
+    log(('started · %s'):format(Config.bankName))
+end)
 
 Bank.addMember, Bank.removeMember, Bank.rename = addAccountMember, removeAccountMember, updateAccountName

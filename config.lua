@@ -1,6 +1,13 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE) | fork of Renewed-Banking by uShifty / Renewed Scripts (see NOTICE.md)
 lib.locale()
+-- Almost everything here can also be changed in game with /bankadmin. A setting changed there is saved in the database and
+-- wins over this file until it's put back.
 Config = {
+    ---------------------------------------------------------------------------
+    -- /bankadmin: set up the whole bank in game. Who counts as an admin can only be changed here.
+    ---------------------------------------------------------------------------
+    admin = { enabled = true, command = 'bankadmin', group = 'group.admin' },
+
     ---------------------------------------------------------------------------
     -- Which bank is it? Sets the name, colours and mark in the app, on the ATM and on the cards.
     -- 'fleeca', 'maze', 'lombank', 'pacific', 'blaine', 'liberty', or one you add to banks below.
@@ -16,6 +23,7 @@ Config = {
         blaine  = { name = 'Blaine County Savings', color = '#46607A', accent = '#9DBAD6', stripe = '#A11D2B' },
         liberty = { name = 'Bank of Liberty',     color = '#1D4F8C', accent = '#7DB4EE', stripe = '#B5123B' },
     },
+    colors = { color = false, accent = false, stripe = false }, -- your own colours ('#1E8A3C') over the bank's. false = the bank's
     currency = 'USD',          -- USD, EUR, GBP ...
     progressbar = 'circle',    -- 'circle' or anything else for a bar
     renewedMultiJob = false,   -- QBCore + Renewed qb-phone multijob only
@@ -93,6 +101,7 @@ Config = {
             `prop_atm_03`,
             `prop_fleeca_atm`,
         },
+        extraModels = {}, -- other props that work as an ATM, by name: { 'my_custom_atm' }
     },
 
     ---------------------------------------------------------------------------
@@ -278,14 +287,3 @@ Config = {
         { model = 'u_m_m_bankman', coords = vector4(-112.22, 6471.01, 31.63, 134.18), createAccounts = true, label = 'Blaine County Savings' },
     },
 }
-
--- The chosen bank, ready for the scripts and the app
-do
-    local id = Config.banks[Config.bank] and Config.bank or 'fleeca'
-    local b = Config.banks[id] or { name = 'Fleeca' }
-    Config.bankName = Config.bankName or b.name
-    for _, p in ipairs(Config.peds or {}) do -- "Fleeca · Legion Square" follows the chosen bank
-        if p.label then p.label = p.label:gsub('^Fleeca · ', function() return Config.bankName .. ' · ' end) end
-    end
-    Config.brand = { id = id, name = Config.bankName, color = b.color, accent = b.accent, stripe = b.stripe }
-end

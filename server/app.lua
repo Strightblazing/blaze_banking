@@ -90,6 +90,7 @@ Bank.balanceOf = balanceOf
 
 --- Take money out of an account (society/shared or personal by citizen ID). Returns true when taken.
 local function takeFrom(_, account, amount, reason)
+    if Bank.isFrozen(account) then return false end
     if Bank.accounts[account] then return RemoveAccountMoney(account, amount) end
     return RemoveBankByCid(account, amount, reason)
 end
@@ -150,6 +151,7 @@ Actions.withdraw = function(src, data)
     if not amount then return false, locale('invalid_amount', 'withdraw') end
     local a = Bank.access(src, account)
     if not a or not a.withdraw then return false, 'You can\'t withdraw from this account.' end
+    if Bank.isFrozen(account) then return false, 'This account is frozen. Ask the bank about it.' end
     if a.withdrawLeft and amount > a.withdrawLeft then return false, ('Your rank can withdraw %s more today.'):format(money(a.withdrawLeft)) end
     if not atmCheck(src, account) then return false, 'This card is for another account.' end
     local s = Sessions[src] or {}
@@ -223,6 +225,7 @@ Actions.transfer = function(src, data)
     if not amount then return false, locale('invalid_amount', 'transfer') end
     local a = Bank.access(src, from)
     if not a or not a.withdraw then return false, 'You can\'t send money from this account.' end
+    if Bank.isFrozen(from) then return false, 'This account is frozen. Ask the bank about it.' end
     if a.withdrawLeft and amount > a.withdrawLeft then return false, ('Your rank can send %s more today.'):format(money(a.withdrawLeft)) end
     if (Sessions[src] or {}).atm then return false, 'Transfers are done in the bank app, not at an ATM.' end
     return Bank.transfer(src, from, data.to, amount, note(data.note))

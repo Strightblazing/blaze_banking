@@ -26,6 +26,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | **Repeating transfers** | Daily or weekly; they run while the player is offline and pause after 3 failures. |
 | **Bills** | `/bill` opens the billing menu: send a bill with several lines from your job's price list or your own, a note and a due date; pay yours (one or all); see the bills you sent; and, for bosses, the business's bills (open, overdue, paid this week, who billed what) with Remind and Cancel. `/bills` goes straight to yours. The app's Bills tab and the society screen show the same, with a detail sheet for each bill. |
 | **Wallet** | A `blaze_wallet` item that holds only the items in `Config.wallet.items` (cards, cash, ID by default). Cards inside it still work. New characters get one. |
+| **Bank setup** | `/bankadmin` (admins): change every setting in game, place ATMs and branches, set price lists, and look after players and department accounts. |
 | **Bank creator** | `/bankcreator` (admins): place, move and delete ATMs and bank branches in game with a live preview. Saved in the database. |
 | **City books** | Read only, for the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
 
@@ -195,13 +196,28 @@ Bank and department cards inside it work like cards in your pockets, and new car
 (`cardsGoToWallet`). qbx_core only counts cash in your pockets, so cash kept in the wallet has to be taken out before
 you can spend it (remove `'money'` from the list if you don't want that).
 
+## Bank setup in game
+
+`/bankadmin` (ace group in `Config.admin.group`, `group.admin` by default) sets up the whole bank with ox_lib menus:
+
+- **Setup check:** missing items, scripts that aren't running, jobs that don't exist.
+- **Quick setup:** the main choices on one form.
+- **Settings:** everything from `config.lua`, with a search. Changes work at once for everyone and are saved in the database;
+  command and item names need a restart. A changed setting wins over `config.lua` until you put it back (one page or all of them).
+- **ATMs and branches**, also the branches from `config.lua` (move, change or turn off), and **price lists** for every job.
+- **Players** (online and offline) and **department accounts:** balance, history, cards, put money in or take it out with a reason, freeze.
+  A frozen account can receive money, but nothing can be withdrawn, transferred, paid as payroll or charged to a department card.
+- **Overview** of the money on the server, an **admin history** of who changed what, and copying your settings to another server.
+
+Who counts as an admin (`Config.admin`), the admin command names, the list of banks and the ATM props of the base game stay in `config.lua`.
+
 ## Bank creator
 
 `/bankcreator` (ace group in `Config.creator.group`, `group.admin` by default) opens a menu with **ATMs** and
 **Bank branches**. Pick **Place**, aim where it goes and press **E**. Scroll rotates (Shift for 1° steps), PgUp / PgDn
 change the height, Backspace cancels. Each placed one can be teleported to, moved, edited or deleted. Placed ATMs use
 the models in `Config.creator.atmProps` (they must also be in `Config.atm.models`). Branches have a name, teller model,
-whether they open accounts, and a map blip. Branches in `config.lua` keep working.
+whether they open accounts, and a map blip. Branches in `config.lua` are listed too: moving or editing one saves a changed copy, and you can turn them off.
 
 ## Transaction history
 
@@ -213,7 +229,7 @@ Clicking a transaction opens its details: who did it (with their rank), the reas
 
 ## Config
 
-Everything is in `config.lua`: bills, the bank creator, card fees and limits, department card categories, ATM fee, pay stub retention, payroll caps,
+Everything is in `config.lua` and can be changed in game with `/bankadmin`: bills, the bank creator, card fees and limits, department card categories, ATM fee, pay stub retention, payroll caps,
 savings rate and caps, repeating transfer limits, government jobs, and the bank branches.
 
 ### Cards

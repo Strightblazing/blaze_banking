@@ -7,10 +7,19 @@ local ITEM = W.item or 'blaze_wallet'
 
 local function on() return W.enabled ~= false and ItemExists(ITEM) end
 
-CreateThread(function()
-    if W.enabled == false then return end
-    while GetResourceState('ox_inventory') ~= 'started' do Wait(500) end
+--- Size and allowed items (again whenever an admin changes them; wallets opened after that use it)
+local function setup()
     exports.ox_inventory:setContainerProperties(ITEM, { slots = W.slots or 8, maxWeight = W.maxWeight or 1000, whitelist = W.items or {} })
+end
+
+CreateThread(function()
+    Settings.wait()
+    ITEM = W.item or 'blaze_wallet'
+    while GetResourceState('ox_inventory') ~= 'started' do Wait(500) end
+    setup()
+    AddEventHandler('blaze_banking:server:settingsChanged', function(paths)
+        for _, p in ipairs(paths) do if p:find('^wallet%.') then return setup() end end
+    end)
     -- a new wallet gets its owner's name
     exports.ox_inventory:registerHook('createItem', function(payload)
         local md = payload.metadata or {}

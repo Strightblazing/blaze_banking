@@ -1,7 +1,6 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
 -- /bankreset [player id] (admins): a character is back to "never had a card". A copy goes to blaze_bank_reset_backup first.
 local R = Config.reset or {}
-if R.enabled == false then return end
 
 local function removeCardItems(src, ids)
     if GetResourceState('ox_inventory') ~= 'started' then return end
@@ -52,6 +51,9 @@ local function reset(src, by)
     return true, ('%s is new to the bank. Visit a branch to order a first card. (Copy #%d saved)'):format(GetCharacterName(P), saved)
 end
 
+Bank.resetPlayer = reset -- /bankadmin > Players
+
+if R.enabled == false then return end
 lib.addCommand(R.command or 'bankreset', { help = 'Reset a character\'s cards and bank history (first-card test)', restricted = R.group or 'group.admin',
     params = { { name = 'target', type = 'playerId', help = 'Player ID (empty = you)', optional = true } } }, function(src, args)
     if src == 0 then return print('[blaze_banking] Use /bankreset in game.') end

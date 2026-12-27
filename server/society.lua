@@ -40,6 +40,7 @@ function Society.pay(job, cid, gross, kind, opts)
     if gross <= 0 then return false, 'Nothing to pay.' end
     local cap = kind == 'bonus' and PR.maxBonus or PR.maxPerPerson
     if gross > cap then return false, ('At most %s per person.'):format(money(cap)) end
+    if Bank.isFrozen(job) then return false, 'The department account is frozen.' end
     if not RemoveAccountMoney(job, gross) then return false, ('%s doesn\'t have %s.'):format(Bank.accountName(job), money(gross)) end
     local tax = PR.tax and Econ.tax(gross, 'income') or 0
     local net = gross - tax
@@ -283,14 +284,16 @@ table.insert(DataHooks, function(src, d, ctx)
     d.government = Society.isGov(ctx.Player)
 end)
 
-if Config.society.command then
+CreateThread(function()
+    Settings.wait() -- the command name can be changed in /bankadmin
+    if not Config.society.command then return end
     lib.addCommand(Config.society.command, { help = 'Open your society account (bosses)' }, function(src)
         local Player = GetPlayerObject(src)
         local job = Player and GetJobInfo(Player)
         if not job or not IsBoss(src, job.name) then return Notify(src, { description = 'Only bosses can open the society account.', type = 'error' }) end
         TriggerClientEvent('blaze_banking:client:openSociety', src, job.name)
     end)
-end
+end)
 
 ---------------------------------------------------------------------------
 -- City (government jobs): read only
