@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0 (unreleased)
+
+- **Ordering a card:** four designs to pick from, a card you can tilt and flip, a daily ATM limit, and you hold a button to
+  burn the card in. Designs are looks only and their prices are in `Config.cards.designs`.
+- **First card:** put cash in while you set it up (`openingDeposit`), then an animated welcome with your bank name.
+- **My cards** and **Department cards** show the real cards. Bosses edit a card (limit, places, freeze, cancel) next to it.
+- **Department cards read the job label:** a renamed job shows on the app and on cards staff already carry. Artwork per job
+  is in `Config.cards.deptLooks`.
+- **Stolen cards:** when someone else tries a card that was reported lost or stolen, there is a chance the police get a call
+  (`Config.cards.stolenAlert`: cd_dispatch, sd-alerts, ps-dispatch or a notification).
+- **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
+- A card fee is given back when the card could not be made, and the old card is only cancelled once the new one exists.
+
 ## 1.4.0 (2026-12-21)
 
 - **Only the basics are required:** a framework, ox_lib, oxmysql and ox_target. ox_inventory and the items are optional.

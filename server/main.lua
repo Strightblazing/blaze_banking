@@ -69,7 +69,7 @@ local createTables = {
         `holder` varchar(50) NOT NULL, `holder_name` varchar(64) NULL, `pin` varchar(64) NULL, `wrong_pins` tinyint NOT NULL DEFAULT 0,
         `frozen` tinyint NOT NULL DEFAULT 0, `status` varchar(16) NOT NULL DEFAULT 'active', `atm_limit` int NULL,
         `week_limit` int NULL, `allowed` text NULL, `purpose` varchar(64) NULL, `issued_by` varchar(50) NULL, `issued_by_name` varchar(64) NULL,
-        `expires_at` int NULL, `created_at` int NOT NULL, `note` varchar(128) NULL,
+        `expires_at` int NULL, `created_at` int NOT NULL, `note` varchar(128) NULL, `design` varchar(16) NULL,
         PRIMARY KEY (`id`), INDEX `holder` (`holder`), INDEX `account` (`account`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;]] },
     { query = [[CREATE TABLE IF NOT EXISTS `blaze_bank_card_spend` (
         `id` int unsigned NOT NULL AUTO_INCREMENT, `card` varchar(20) NOT NULL, `amount` int NOT NULL, `what` varchar(96) NULL,
@@ -117,6 +117,10 @@ CreateThread(function()
     if rbPath and rbPath ~= '' and rbPath ~= GetResourcePath(RES) and GetResourceState('Renewed-Banking') == 'started' then
         print(('^1[%s]^7 Renewed-Banking is running too. Stop it (move it to [disabled]): blaze_banking replaces it.'):format(RES))
     end
+    -- column added in 1.5.0
+    local hasDesign = MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blaze_bank_cards' AND COLUMN_NAME = 'design']])
+    if (tonumber(hasDesign) or 0) == 0 then MySQL.query.await('ALTER TABLE `blaze_bank_cards` ADD COLUMN `design` varchar(16) NULL') end
     for _, r in ipairs(MySQL.query.await('SELECT * FROM blaze_bank_meta') or {}) do
         accountMeta[r.id] = { kind = r.kind, label = r.label, goal = r.goal, goalLabel = r.goal_label, lastInterest = r.last_interest }
     end

@@ -7,7 +7,7 @@ ox_lib 'locale'
 name 'blaze_banking'
 author 'Blaze Scriptworks (fork of Renewed-Banking by uShifty)'
 description 'Blaze Banking: Renewed-Banking with a new app, cards and department cards, pay stubs, payroll, savings, bills and a city view'
-version '1.4.0'
+version '1.5.0'
 license 'CC-BY-NC-SA-4.0'
 repository 'Strightblazing/blaze_banking'
 
@@ -27,6 +27,7 @@ server_scripts {
     'server/main.lua',     -- accounts, transactions, Renewed-Banking exports
     'server/economy.lua',  -- Blaze Economy (optional)
     'server/app.lua',      -- app data + deposit / withdraw / transfer / shared accounts
+    'server/stolen.lua',   -- police alert when a stolen card is tried
     'server/cards.lua',    -- cards, ATM, department cards
     'server/paystubs.lua',
     'server/society.lua',  -- boss screen, payroll, bonuses, city view
@@ -35,6 +36,7 @@ server_scripts {
     'server/bills.lua',    -- our own bills (/bill, /bills) + bs_billing
     'server/locations.lua', -- ATMs and branches placed with /bankcreator
     'server/wallet.lua',   -- wallet item (Config.wallet)
+    'server/reset.lua',    -- /bankreset (admins)
 }
 
 client_scripts {
@@ -50,6 +52,7 @@ files {
     'web/index.html',
     'web/style.css',
     'web/app.js',
+    'web/cards.js',
     'locales/*.json',
 }
 

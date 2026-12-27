@@ -65,6 +65,12 @@ function ItemExists(name)
     return ok and item ~= nil and item ~= false
 end
 
+--- 'leo', 'ems', 'mechanic', ... (Qbox / QBCore)
+function GetJobType(job)
+    local j = Jobs and Jobs[job]
+    return type(j) == 'table' and j.type or nil
+end
+
 function GetSocietyLabel(society)
     if Framework == 'qb' then
         return Jobs[society] and Jobs[society].label or QBCore.Shared.Gangs[society] and QBCore.Shared.Gangs[society].label or society

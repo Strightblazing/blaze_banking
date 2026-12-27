@@ -128,10 +128,10 @@ function Society.data(src, job)
     end
     local weekly = inn > 0 and out > 0 and out - inn or 0
     return {
-        job = job, label = acc.name, balance = acc.amount, weekIn = inn, weekOut = out, lowWarn = Config.society.lowBalanceWarn,
+        job = job, label = Bank.accountName(job) or acc.name, balance = acc.amount, weekIn = inn, weekOut = out, lowWarn = Config.society.lowBalanceWarn,
         runwayWeeks = weekly > 0 and math.floor(acc.amount / weekly) or nil,
         grades = grades, staff = staff, payrollSince = since, cards = cards, history = history,
-        categories = Config.cards.categories, cardsOn = Cards.deptOn(), payrollOn = PR.enabled, maxBonus = PR.maxBonus, maxPay = PR.maxPerPerson,
+        categories = Config.cards.categories, cardsOn = Cards.deptOn(), cardLook = Cards.look(job), maxCardLimit = Config.cards.deptMaxLimit, payrollOn = PR.enabled, maxBonus = PR.maxBonus, maxPay = PR.maxPerPerson,
         defaultCardLimit = Config.cards.deptDefaultLimit, maxCardLimit = Config.cards.deptMaxLimit,
         incomeRate = PR.tax and Econ.rate('income') or 0, economyOn = Econ.on(),
         collectOn = Collect.enabled(), paycheckMode = Collect.mode(job), paycheckWaiting = Collect.enabled() and Collect.jobWaiting(job) or nil,
@@ -225,7 +225,7 @@ SA.issueCard = function(src, job, d)
     if not ok then return false, msg end
     Bank.societyLog(job, cid, name, 'card', 0, ('Issued card %s to %s (%s/week)'):format(r.id, member.name, money(limit)))
     Notify(member.src, { description = ('%s gave you a %s card (%s a week).'):format(name, Bank.accountName(job), money(limit)), type = 'success' })
-    return true, msg or ('Card %s issued to %s.'):format(r.id, member.name)
+    return true, msg or ('Card %s issued to %s.'):format(r.id, member.name), { id = r.id }
 end
 
 SA.updateCard = function(src, job, d)
@@ -265,9 +265,9 @@ lib.callback.register('blaze_banking:server:societyAction', function(src, job, n
     if type(job) ~= 'string' or not IsBoss(src, job) then return { ok = false, msg = 'You are not a boss here.' } end
     local fn = SA[name]
     if not fn then return { ok = false, msg = 'Unknown action.' } end
-    local ok, res, msg = pcall(fn, src, job, type(d) == 'table' and d or {})
+    local ok, res, msg, extra = pcall(fn, src, job, type(d) == 'table' and d or {})
     if not ok then print(('^1[blaze_banking]^7 society %s: %s'):format(name, res)) return { ok = false, msg = 'Something went wrong.' } end
-    return { ok = res == true, msg = msg, society = Society.data(src, job) }
+    return { ok = res == true, msg = msg, extra = extra, society = Society.data(src, job) }
 end)
 
 ---------------------------------------------------------------------------

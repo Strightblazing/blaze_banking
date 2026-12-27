@@ -24,6 +24,18 @@ CreateThread(function()
     end
 end)
 
+local DESIGNS = type(C.designs) == 'table' and #C.designs > 0 and C.designs or { { id = 'ember', label = 'Emberline', price = 0 } }
+
+local function designOf(id)
+    for _, d in ipairs(DESIGNS) do if d.id == id then return d end end
+end
+
+--- Look of a job's department card: a look name or a '#rrggbb' colour (Config.cards.deptLooks)
+local TYPE_LOOKS = { leo = 'police', ems = 'ems', mechanic = 'mechanic' }
+function Cards.look(job)
+    return (C.deptLooks or {})[job] or TYPE_LOOKS[GetJobType(job) or ''] or C.deptDefaultLook or '#5B3B73'
+end
+
 local function hashPin(id, pin)
     return tostring(joaat(('blz:%s:%s'):format(id, pin)))
 end
@@ -132,6 +144,7 @@ end
 Cards.carried = carried
 
 local function accountLabel(account)
+    if GetJobType(account) or (C.deptLooks or {})[account] then return Bank.accountName(account) end -- always the job's own label
     if Bank.accounts[account] then return Bank.accounts[account].name end
     return 'Personal checking'
 end
@@ -152,11 +165,12 @@ function Cards.issue(opts)
         pin = opts.pin and hashPin(id, opts.pin) or nil, wrong_pins = 0, frozen = 0, status = 'active',
         atm_limit = not dept and C.atmDailyLimit or nil, week_limit = dept and opts.weekLimit or nil, allowed = opts.allowed or {},
         purpose = opts.purpose, issued_by = opts.issuedBy, issued_by_name = opts.issuedByName,
-        expires_at = days and days > 0 and os.time() + days * 86400 or nil, created_at = os.time(),
+        expires_at = days and days > 0 and os.time() + days * 86400 or nil, created_at = os.time(), design = not dept and opts.design or nil,
     }
+    if not dept and opts.atmLimit then r.atm_limit = opts.atmLimit end
     MySQL.insert.await([[INSERT INTO blaze_bank_cards (id, kind, account, holder, holder_name, pin, wrong_pins, frozen, status, atm_limit, week_limit, allowed,
-        purpose, issued_by, issued_by_name, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 'active', ?, ?, ?, ?, ?, ?, ?, ?)]],
-        { id, r.kind, r.account, r.holder, r.holder_name, r.pin, r.atm_limit, r.week_limit, json.encode(r.allowed), r.purpose, r.issued_by, r.issued_by_name, r.expires_at, r.created_at })
+        purpose, issued_by, issued_by_name, expires_at, created_at, design) VALUES (?, ?, ?, ?, ?, ?, 0, 0, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?)]],
+        { id, r.kind, r.account, r.holder, r.holder_name, r.pin, r.atm_limit, r.week_limit, json.encode(r.allowed), r.purpose, r.issued_by, r.issued_by_name, r.expires_at, r.created_at, r.design })
     cache[id] = r
     if opts.holderSrc and not giveItem(opts.holderSrc, r, accountLabel(r.account)) then
         return true, ('Card %s made, but it didn\'t fit in the inventory. Order a replacement at a branch.'):format(id), r
@@ -188,10 +202,19 @@ lib.callback.register('blaze_banking:server:atmCards', function(src)
         if r then
             local why = r.kind == 'dept' and 'Department cards can\'t take cash.' or blocked(r)
             list[#list + 1] = { id = id, kind = r.kind, name = r.kind == 'dept' and ('%s ·· %s'):format(accountLabel(r.account), id:sub(-4)) or ('%s Debit ·· %s'):format(Config.bankName, id:sub(-4)),
-                holder = r.holder_name, account = accountLabel(r.account), blocked = why }
+                holder = r.holder_name, account = accountLabel(r.account), blocked = why, last4 = id:sub(-4),
+                design = r.design or DESIGNS[1].id, look = r.kind == 'dept' and Cards.look(r.account) or nil }
         end
     end
     return { cards = list, requireCard = Cards.on() and C.requireCardAtAtm }
+end)
+
+--- A blocked card was put in an ATM (the screen refuses it before the PIN): only matters when it was reported stolen
+lib.callback.register('blaze_banking:server:atmTried', function(src, id)
+    local s = Sessions[src]
+    if not s or not s.atm or type(id) ~= 'string' or not carried(src)[id] then return false end
+    Stolen.tried(src, load(id), 'an ATM')
+    return true
 end)
 
 --- Enter the PIN. Opens the ATM session on the card's account.
@@ -200,7 +223,10 @@ lib.callback.register('blaze_banking:server:atmPin', function(src, id, pin)
     local r = load(id)
     if r and r.kind == 'dept' then return { ok = false, msg = 'Department cards can\'t take cash.' } end
     local why = blocked(r)
-    if why then return { ok = false, msg = why } end
+    if why then
+        Stolen.tried(src, r, 'an ATM')
+        return { ok = false, msg = why }
+    end
     if not r.pin then return { ok = false, msg = 'This card has no PIN yet. Set one in the bank app.' } end
     if hashPin(id, tostring(pin)) ~= r.pin then
         r.wrong_pins = r.wrong_pins + 1
@@ -274,6 +300,7 @@ function Cards.chargeDept(src, amount, category, merchant)
         local r = load(id)
         if r and r.kind == 'dept' then
             local ok, why = deptUsable(src, r, amount, category)
+            if r.status == 'lost' then Stolen.tried(src, r, merchant and Bank.clean(merchant) or C.categories[category] or 'a shop') end
             if ok and RemoveAccountMoney(r.account, amount) then
                 local P = GetPlayerObject(src)
                 local who = P and GetCharacterName(P) or r.holder_name
@@ -354,6 +381,7 @@ local function view(src, r, cid)
         id = r.id, last4 = r.id:sub(-4), kind = r.kind, account = r.account, accountName = accountLabel(r.account), holder = r.holder_name,
         holderIsMe = r.holder == cid, canManage = isOwner, state = state, hasPin = r.pin ~= nil, wrongPins = r.wrong_pins, maxWrong = C.maxWrongPin,
         issuedBy = r.issued_by_name, purpose = r.purpose, allowed = r.allowed, created = r.created_at, expires = r.expires_at,
+        design = r.design or DESIGNS[1].id, look = r.kind == 'dept' and Cards.look(r.account) or nil,
         spent = spent, limit = limit, activity = acts, carried = carried(src)[r.id] ~= nil,
     }
 end
@@ -374,6 +402,14 @@ table.insert(DataHooks, function(src, d, ctx)
     end
     d.cards = mine
     d.cardFee = Econ.cardFee()
+    -- what the order screen needs: designs, limits, and which accounts already had a card (their next one costs the fee)
+    local had, any = {}, false
+    for _, r in ipairs(MySQL.query.await("SELECT account FROM blaze_bank_cards WHERE holder = ? AND kind = 'personal' GROUP BY account", { ctx.cid }) or {}) do
+        had[r.account], any = true, true
+    end
+    d.cardOrder = { designs = DESIGNS, maxLimit = C.atmDailyLimit, had = had, first = not any, firstFree = C.firstCardFree == true,
+        deposit = not any and C.openingDeposit ~= false }
+    Cards.refreshNames(src)
 end)
 
 local function manageable(src, id)
@@ -383,6 +419,23 @@ local function manageable(src, id)
     if r.holder == cid or Bank.ownerOf(src, r.account) then return r, cid end
 end
 
+--- Department card items keep the job's name; when the job was renamed, carried cards get the new one
+function Cards.refreshNames(src)
+    if not Cards.deptOn() then return end
+    pcall(function()
+        local function fix(inventory, it)
+            local md = it.metadata
+            if not md or not md.cardId then return end
+            local r = load(md.cardId)
+            local label = r and accountLabel(r.account)
+            if label and md.department ~= label then exports.ox_inventory:SetMetadata(inventory, it.slot, metadataFor(r, label)) end
+        end
+        for _, s in pairs(exports.ox_inventory:Search(src, 'slots', C.deptItem) or {}) do fix(src, s) end
+        if Wallet then for _, it in ipairs(Wallet.contents(src)) do if it.name == C.deptItem then fix(it.wallet, it) end end end
+    end)
+end
+
+--- data: account, pin, design (Config.cards.designs), limit (daily ATM limit), deposit (cash put in, first card only)
 Actions.orderCard = function(src, data)
     if not Cards.on() then return false, 'Cards are turned off.' end
     local s = Sessions[src] or {}
@@ -393,19 +446,47 @@ Actions.orderCard = function(src, data)
     if not a or a.kind == 'society' or a.kind == 'gang' then return false, 'Order a card for your own or a shared account.' end
     local pin = tostring(data.pin or '')
     if not pin:match('^%d%d%d%d$') then return false, 'Pick a 4-digit PIN.' end
-    local had = MySQL.scalar.await('SELECT COUNT(*) FROM blaze_bank_cards WHERE account = ? AND holder = ?', { account, cid }) or 0
-    local fee = (had == 0 and C.firstCardFree) and 0 or Econ.cardFee()
-    if fee > 0 and not RemoveMoney(P, fee, 'bank', 'card fee') then return false, ('The card costs %s.'):format(money(fee)) end
-    if fee > 0 then
-        Bank.transaction(cid, 'Card fee', fee, 'New debit card', GetCharacterName(P), Config.bankName, 'withdraw', nil, 'fee')
+    local design = designOf(data.design or DESIGNS[1].id)
+    if not design then return false, 'That design isn\'t offered.' end
+    local limit = C.atmDailyLimit
+    if data.limit ~= nil then
+        limit = math.floor(tonumber(data.limit) or -1)
+        if limit < 0 or limit > C.atmDailyLimit then return false, ('Pick a daily limit from 0 to %s.'):format(money(C.atmDailyLimit)) end
     end
-    -- the old card for this account stops working once a replacement is issued
-    for _, row in ipairs(MySQL.query.await("SELECT id FROM blaze_bank_cards WHERE account = ? AND holder = ? AND kind = 'personal' AND status IN ('active','lost')", { account, cid }) or {}) do
+    local had = MySQL.scalar.await("SELECT COUNT(*) FROM blaze_bank_cards WHERE account = ? AND holder = ? AND kind = 'personal'", { account, cid }) or 0
+    local first = (MySQL.scalar.await("SELECT COUNT(*) FROM blaze_bank_cards WHERE holder = ? AND kind = 'personal'", { cid }) or 0) == 0
+    local deposit = 0
+    if first and C.openingDeposit ~= false and data.deposit and tonumber(data.deposit) ~= 0 then
+        deposit = Bank.amountOf(data.deposit)
+        if not deposit then return false, 'Enter a whole amount to put in.' end
+        if not a.deposit then return false, 'You can\'t deposit into this account.' end
+    end
+    local fee = ((had == 0 and C.firstCardFree) and 0 or Econ.cardFee()) + math.max(0, math.floor(tonumber(design.price) or 0))
+    -- paid in cash when there is enough next to the deposit, else from the bank
+    local cash = tonumber(GetFunds(P).cash) or 0
+    if deposit > cash then return false, ('You only have %s in cash.'):format(money(cash)) end
+    local from = cash >= fee + deposit and 'cash' or 'bank'
+    if fee > 0 and not RemoveMoney(P, fee, from, 'card fee') then return false, ('The card costs %s.'):format(money(fee)) end
+    local ok, msg, r = Cards.issue({ kind = 'personal', account = account, holder = cid, holderSrc = src, holderName = GetCharacterName(P), pin = pin,
+        design = design.id, atmLimit = limit })
+    if not ok then
+        if fee > 0 then AddMoney(P, fee, from, 'card fee refund') end
+        return false, msg
+    end
+    if fee > 0 and from == 'bank' then
+        Bank.transaction(cid, 'Card fee', fee, ('New debit card · %s'):format(design.label or design.id), GetCharacterName(P), Config.bankName, 'withdraw', nil, 'fee')
+    end
+    -- the old card for this account stops working once the new one exists
+    for _, row in ipairs(MySQL.query.await("SELECT id FROM blaze_bank_cards WHERE account = ? AND holder = ? AND kind = 'personal' AND status IN ('active','lost') AND id <> ?", { account, cid, r.id }) or {}) do
         Cards.cancel(row.id, 'Replaced')
     end
-    local ok, msg = Cards.issue({ kind = 'personal', account = account, holder = cid, holderSrc = src, holderName = GetCharacterName(P), pin = pin })
-    if not ok then return false, msg end
-    return true, msg or (fee > 0 and ('Card issued for %s.'):format(money(fee)) or 'Card issued.')
+    local put = 0
+    if deposit > 0 then
+        local done, why = Actions.deposit(src, { account = account, amount = deposit, note = 'Opening deposit' })
+        if done then put = deposit else msg = msg or ('Card made, but the deposit didn\'t go through: %s'):format(why or '?') end
+    end
+    return true, msg or (fee > 0 and ('Card issued for %s.'):format(money(fee)) or 'Card issued.'),
+        { id = r.id, last4 = r.id:sub(-4), design = r.design, expires = r.expires_at, limit = r.atm_limit, first = first, deposit = put, account = account }
 end
 
 Actions.freezeCard = function(src, data)
@@ -447,6 +528,9 @@ Actions.setAtmLimit = function(src, data)
     save(r)
     return true, ('Daily ATM limit: %s'):format(money(n))
 end
+
+--- Drop a row from memory (server/reset.lua)
+function Cards.forget(id) cache[id] = nil end
 
 -- Leaving a job cancels its department cards
 local function onJob(src, job)

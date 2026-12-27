@@ -75,6 +75,10 @@ RegisterNUICallback('action', function(d, cb)
     cb(lib.callback.await('blaze_banking:server:action', false, d.name, d.data) or { ok = false })
 end)
 
+RegisterNUICallback('atmTried', function(d, cb)
+    cb(lib.callback.await('blaze_banking:server:atmTried', false, d.id) or false)
+end)
+
 RegisterNUICallback('atmPin', function(d, cb)
     cb(lib.callback.await('blaze_banking:server:atmPin', false, d.id, d.pin) or { ok = false })
 end)
@@ -262,4 +266,19 @@ AddEventHandler('onResourceStop', function(resource)
     exports.ox_target:removeModel(Config.atm.models, 'blaze_banking_atm')
     DeletePeds()
     if isOpen then SetNuiFocus(false, false) end
+end)
+
+-- /bankreset asks here before anything is cleared
+lib.callback.register('blaze_banking:client:confirmReset', function(name)
+    return lib.alertDialog({ header = 'Reset banking for ' .. name .. '?', centered = true, cancel = true,
+        content = 'Clears their cards, bank history, pay stubs and repeating transfers, so the bank treats them as new.  \nMoney, bills, savings, shared accounts and waiting paychecks stay.',
+        labels = { confirm = 'Reset', cancel = 'Keep everything' } }) == 'confirm'
+end)
+
+-- Stolen card alert without a dispatch script: a blip for on-duty police
+RegisterNetEvent('blaze_banking:client:stolenBlip', function(coords, title)
+    local b = AddBlipForCoord(coords.x, coords.y, coords.z)
+    SetBlipSprite(b, 161) SetBlipColour(b, 1) SetBlipScale(b, 1.0)
+    BeginTextCommandSetBlipName('STRING') AddTextComponentSubstringPlayerName(title) EndTextCommandSetBlipName(b)
+    SetTimeout(120000, function() RemoveBlip(b) end)
 end)

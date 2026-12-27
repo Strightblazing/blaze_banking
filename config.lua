@@ -22,6 +22,33 @@ Config = {
         maxWrongPin = 3,         -- wrong PINs before the card locks (the account owner unlocks it in the app)
         expiresDays = 1095,      -- personal cards (3 years). 0 = never
         -- department cards (issued by a boss, charge the society account)
+        -- Designs a player picks from when ordering a debit card. Looks only: every card has the same limits.
+        -- id: 'ember', 'night', 'coast' or 'steel' (the artwork is in web/cards.js). price is added to the card fee.
+        -- The first one is what cards made before 1.5.0 look like. Remove a line to stop offering it.
+        designs = {
+            { id = 'ember', label = 'Emberline',   price = 0 },
+            { id = 'night', label = 'Night Shift', price = 250 },
+            { id = 'coast', label = 'Sundown',     price = 250 },
+            { id = 'steel', label = 'Cold Steel',  price = 1500 },
+        },
+        openingDeposit = true,   -- first card ever: the player can put cash in while setting it up
+        -- Look of each job's department card: 'ems', 'police', 'fire', 'mechanic', 'city' or a colour like '#5B3B73'.
+        -- The name on the card is always the job's own label. Jobs not listed: leo, ems and mechanic job types get
+        -- their look, everything else gets deptDefaultLook.
+        deptLooks = {
+            ambulance = 'ems', police = 'police', firefighter = 'fire', mechanic = 'mechanic', mayor = 'city', governor = 'city',
+        },
+        deptDefaultLook = '#5B3B73',
+        -- Someone other than the cardholder tries a card that was reported lost or stolen (ATM, pump, pharmacy, ...)
+        stolenAlert = {
+            enabled = true,
+            chance = 75,         -- % chance the police get a call. 100 = always
+            cooldown = 5,        -- minutes before the same card can set off another try
+            provider = 'auto',   -- 'auto' (cd_dispatch, sd-alerts or ps-dispatch, the first one running), one of those names, or 'none'
+            jobs = { 'police', 'bcso', 'sasp' }, -- without a dispatch script, on-duty players in these jobs get a notification and a blip
+            code = '10-90',
+            title = 'Stolen bank card used',
+        },
         deptDefaultLimit = 1000, -- per week
         deptMaxLimit = 25000,
         categories = {           -- what a department card can be allowed for. Scripts charge with one of these keys.
@@ -163,6 +190,13 @@ Config = {
             'blaze_receipt',                                             -- receipts
         },
     },
+
+    ---------------------------------------------------------------------------
+    -- /bankreset [player id] (admins): puts a character back to "never had a card" to see the first-card screens again.
+    -- Clears their cards, card items, bank history, pay stubs and repeating transfers. Money, bills, savings and shared
+    -- accounts stay. Asks first, and keeps a copy in the table blaze_bank_reset_backup.
+    ---------------------------------------------------------------------------
+    reset = { enabled = true, command = 'bankreset', group = 'group.admin' },
 
     ---------------------------------------------------------------------------
     -- In-game creator (/bankcreator, admins): place ATMs and bank branches. Saved in the database.

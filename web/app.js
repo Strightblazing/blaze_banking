@@ -105,6 +105,7 @@ function close() {
   modalEl.innerHTML = '';
   root.classList.add('hidden');
   S.view = null;
+  Cards.reset();
   lastScreen = null;
   post('close');
 }
@@ -152,10 +153,11 @@ const kindLabel = (a) => ({ personal: 'Personal checking', savings: 'Savings', s
 let lastScreen = null;
 function render() {
   if (!S.view) return;
-  const screen = [S.view, S.tab, S.socTab, !!S.atmCard].join('|');
+  const screen = [S.view, S.tab, S.socTab, !!S.atmCard, S.cardMode].join('|');
   draw();
   if (screen === lastScreen) root.querySelectorAll('.fade').forEach((x) => x.classList.remove('fade'));
   lastScreen = screen;
+  Cards.mount();
 }
 
 function draw() {
@@ -166,8 +168,8 @@ function draw() {
   let body = '';
   if (S.view === 'society') body = renderSociety();
   else if (S.view === 'cityOnly' || S.tab === 'city') body = renderCity();
-  else body = ({ overview: vOverview, activity: vActivity, stubs: vStubs, transfers: vTransfers, bills: vBills, savings: vSavings, cards: vCards, accounts: vAccounts }[S.tab] || vOverview)();
-  root.innerHTML = `<div class="shell">${nav}<main class="main">${header()}<div class="body"><div class="fade">${body}</div></div></main></div>`;
+  else body = ({ overview: vOverview, activity: vActivity, stubs: vStubs, transfers: vTransfers, bills: vBills, savings: vSavings, cards: Cards.vCards, accounts: vAccounts }[S.tab] || vOverview)();
+  root.innerHTML = `<div class="shell">${nav}<main class="main">${header()}<div class="body${Cards.wide() ? ' flush' : ''}"><div class="fade">${body}</div></div></main></div>`;
 }
 
 function sidebarShell(sub, items, foot = '') {
@@ -506,39 +508,7 @@ function vSavings() {
     <div class="small faint" style="margin-top:12px">Interest is paid on up to ${fmt(cfg.maxBalance)}, at most ${fmt(cfg.maxInterest)} a week.</div></section></div>`;
 }
 
-/* ---- cards ---- */
-function vCards() {
-  const d = D(), cards = d.cards || [];
-  const order = `<button class="btn" style="min-height:48px" data-a="orderCard">${cards.some((c) => c.kind === 'personal' && c.holderIsMe) ? 'Order a replacement card' : 'Order a debit card'} · ${fmt(d.cardFee)}</button>`;
-  if (!cards.length) return `<div class="card" style="display:flex;flex-direction:column;gap:12px;max-width:640px"><h2>Cards</h2><div class="muted">A debit card is an item you carry. ATMs need it and its PIN. Your first card for each account is free.</div><div>${order}</div></div>`;
-  const c = cards[Math.min(S.card, cards.length - 1)];
-  const off = c.state !== 'active';
-  const stateTag = { active: ['Active', 'ok'], frozen: ['Frozen', ''], lost: ['Reported lost', 'bad'], locked: ['Locked · wrong PINs', 'bad'], expired: ['Expired', ''], cancelled: ['Cancelled', ''] }[c.state] || [c.state, ''];
-  const meta = c.kind === 'dept'
-    ? [['Card ID', c.id], ['Charges to', c.accountName], ['Issued to', c.holder], ['Issued by', c.issuedBy || '—'], ['Purpose', c.purpose || 'General'], ['Expires', c.expires ? dateOnly(c.expires) : 'When you leave']]
-    : [['Card ID', c.id], ['Linked account', c.accountName], ['Holder', c.holder], ['Issued', dateOnly(c.created)], ['PIN', c.hasPin ? `Set · ${c.wrongPins} wrong ${c.wrongPins === 1 ? 'try' : 'tries'}` : 'Not set'], ['Expires', c.expires ? dateOnly(c.expires) : 'Never']];
-  const allowed = Object.keys(c.allowed || {}).filter((k) => c.allowed[k]).map((k) => (d.categories || {})[k] || k);
-  return `<div class="row" style="align-items:flex-start">
-  <section style="width:420px;flex-shrink:0;display:flex;flex-direction:column;gap:14px">${cards.map((x, i) => `<button class="bcard ${x.state !== 'active' ? 'off' : x.kind}${i === S.card ? ' on' : ''}" data-a="card" data-v="${i}" aria-label="Show card ${esc(x.last4)}">
-    <div class="between"><span class="num" style="font-size:16px;font-weight:700">${esc(x.kind === 'dept' ? x.accountName : (d.bankName + ' Debit'))}</span><span class="tag ${x.kind === 'dept' ? 'blue' : 'ember'}" style="font-weight:700">${x.state !== 'active' ? esc(x.state.toUpperCase()) : x.kind === 'dept' ? 'DEPT ISSUE' : 'PERSONAL'}</span></div>
-    <div class="chipx"></div><div class="num no">•••• •••• •••• ${esc(x.last4)}</div><div class="between small" style="opacity:.85"><span>${esc((x.holder || '').toUpperCase())}</span><span>${x.expires ? esc(new Date(x.expires * 1000).toLocaleDateString('en-US', { month: '2-digit', year: '2-digit' })) : ''}</span></div></button>`).join('')}
-    ${d.atm ? '' : order}</section>
-  <section class="grow" style="display:flex;flex-direction:column;gap:16px">
-    <div class="card"><div class="between"><h2 style="font-size:18px">${c.kind === 'dept' ? esc(c.accountName) + ' department card' : 'Debit card'} ·· ${esc(c.last4)}</h2><span class="tag ${stateTag[1]}">${esc(stateTag[0])}</span></div>
-      <div class="s13 faint" style="margin-top:4px">Stored on the card item${c.carried ? ' · in your pockets' : ' · not on you'}</div>
-      <div class="meta">${meta.map((m) => `<div><span class="label" style="font-size:11px">${esc(m[0])}</span><b class="num">${esc(m[1])}</b></div>`).join('')}</div></div>
-    ${c.kind === 'dept' ? `<div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="between"><h2>Spending limit this week</h2><span class="num s13 muted">${fmt(c.spent)} of ${fmt(c.limit)}</span></div>
-      <div class="bar"><i style="width:${c.limit ? Math.min(100, (c.spent / c.limit) * 100) : 0}%"></i></div><div class="s13 muted">Works at: ${esc(allowed.join(', ') || 'nothing yet')}. No cash or transfers.</div>
-      <div class="s13 faint">Charges go to the ${esc(c.accountName)} account with your name. Only your boss can change the limit or cancel the card.</div></div>` : ''}
-    ${c.canManage && c.state !== 'cancelled' ? `<div class="card" style="display:flex;flex-direction:column;gap:12px"><h2>Card controls</h2><div class="gap10">
-      <button class="btn" data-a="freeze" data-v="${esc(c.id)}" data-p="${c.state === 'frozen' || c.state === 'lost' ? 0 : 1}">${c.state === 'frozen' || c.state === 'lost' ? 'Unfreeze card' : 'Freeze card'}</button>
-      ${c.kind === 'personal' ? `<button class="btn" data-a="setPin" data-v="${esc(c.id)}">${c.state === 'locked' ? 'Unlock + new PIN' : 'Change PIN'}</button>` : ''}
-      ${c.state !== 'lost' ? `<button class="btn" data-a="lost" data-v="${esc(c.id)}">Report lost or stolen</button>` : ''}
-      ${c.kind === 'personal' ? `<button class="btn" data-a="atmLimit" data-v="${esc(c.id)}">Daily ATM limit: ${fmt(c.limit)}</button>` : ''}</div>
-      <div class="s13 faint">A stolen card only works with its PIN. ${c.maxWrong} wrong PINs lock it until you set a new one here.</div></div>` : ''}
-    <div class="card"><h2 style="margin-bottom:6px">Card activity</h2>${(c.activity || []).map((t) => `<div class="between" style="padding:11px 0;border-bottom:1px solid var(--row);font-size:14px"><span class="muted" style="width:130px">${when(t.time)}</span><span class="grow">${esc(t.what || '')}</span><span class="num" style="font-weight:600">− ${fmt(t.amount)}</span></div>`).join('') || '<div class="faint s13">Not used yet.</div>'}</div>
-  </section></div>`;
-}
+/* ---- cards: web/cards.js ---- */
 
 /* ---- accounts ---- */
 function vAccounts() {
@@ -604,7 +574,7 @@ function socNav() {
 function renderSociety() {
   const s = S.soc;
   if (S.socTab === 'payroll') return vPayroll(s);
-  if (S.socTab === 'cards') return vDeptCards(s);
+  if (S.socTab === 'cards') return Cards.vDeptCards(s);
   if (S.socTab === 'transactions') return vSocTx(s);
   if (S.socTab === 'bills') return `<div class="stack" style="gap:16px">${s.bills ? bizView(s.bills, 'soc') : ''}<div class="s13 faint">Click a bill to see its lines. Bills your staff send for ${esc(s.label)} pay into this account.</div></div>`;
   const cols = 'grid-template-columns:minmax(130px,1fr) 44px 60px 96px 60px;gap:10px';
@@ -687,25 +657,6 @@ function vPayroll(s) {
         <button class="btn pri" data-a="runPayroll"${n ? '' : ' disabled'}>Pay ${n} ${n === 1 ? 'person' : 'people'}</button></section></div></div>`;
 }
 
-function vDeptCards(s) {
-  const cols = 'grid-template-columns:minmax(140px,1.3fr) minmax(90px,1fr) 130px 86px 84px;gap:10px';
-  const online = s.staff.filter((m) => m.online);
-  const allowed = S.form.allowed || (S.form.allowed = { fuel: true });
-  const tagFor = (st) => ({ active: 'ok', frozen: '', lost: 'bad', cancelled: '' }[st] || '');
-  return `<div class="row" style="align-items:flex-start;gap:16px">
-    <section class="table grow" style="min-width:0"><div class="thead" style="${cols};padding:12px 16px"><span>Holder · card</span><span>Purpose</span><span>Spent this week</span><span>Status</span><span></span></div>
-      ${s.cards.map((c) => { const pct = c.limit ? Math.min(100, (c.spent / c.limit) * 100) : 0; return `<div class="tr" style="${cols};padding:12px 16px"><span><b>${esc(c.holder)}</b><br><span class="small faint num">${esc(c.id)} · by ${esc(c.issuedBy || '?')}</span></span><span class="s13 muted">${esc(c.purpose || Object.keys(c.allowed).map((k) => (s.categories || {})[k] || k).join(', '))}</span>
-        <span><span class="num s13">${fmt(c.spent)} / ${fmt(c.limit)}</span><span class="bar" style="height:6px;margin-top:6px;display:block"><i style="width:${pct}%;${pct > 90 ? 'background:var(--emberSoft)' : ''}"></i></span></span>
-        <span><span class="tag ${tagFor(c.status)}">${esc(c.status[0].toUpperCase() + c.status.slice(1))}</span></span>${c.status !== 'cancelled' ? `<button class="btn sm" data-a="manageCard" data-v="${esc(c.id)}">Manage</button>` : '<span></span>'}</div>`; }).join('') || '<div class="empty">No department cards yet.</div>'}</section>
-    <section class="card" style="width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:12px"><h2>Issue a department card</h2>
-      <label class="field">Employee (online)<select data-f="cardCid">${online.map((m) => `<option value="${esc(m.cid)}"${S.form.cardCid === m.cid ? ' selected' : ''}>${esc(m.name)} · ${esc(m.gradeLabel)}</option>`).join('') || '<option value="">Nobody online</option>'}</select></label>
-      <div class="row" style="gap:10px"><label class="field" style="flex:1">Limit / week<input data-f="cardLimit" type="number" min="1" class="num" value="${esc(S.form.cardLimit || s.defaultCardLimit)}"></label>
-        <label class="field" style="flex:1">Purpose<input data-f="cardPurpose" maxlength="60" value="${esc(S.form.cardPurpose || '')}" placeholder="Fuel + supplies"></label></div>
-      <div class="s13 muted">Works at</div><div class="gap8">${Object.entries(s.categories).map(([k, v]) => `<button class="chip soft${allowed[k] ? ' on' : ''}" aria-pressed="${!!allowed[k]}" data-a="cardCat" data-v="${k}">${esc(v)}</button>`).join('')}</div>
-      <div class="small faint">The card is an item. Its card ID, holder, department, limit and who issued it go on the item; every charge is checked against them. It stops working if they leave the job.</div>
-      <button class="btn pri" data-a="issueCard"${online.length ? '' : ' disabled'}>Issue card · hand to employee</button></section></div>`;
-}
-
 /* ---------- ATM ---------- */
 function renderAtmCards() {
   const a = S.atm || { cards: [] };
@@ -714,7 +665,7 @@ function renderAtmCards() {
         <div class="dots">${[0, 1, 2, 3].map((i) => `<i class="${i < S.pin.length ? 'f' : ''}"></i>`).join('')}</div><div class="s13 ${S.atmMsg ? 'out' : 'faint'}">${esc(S.atmMsg || 'Wrong PINs lock the card until its owner unlocks it')}</div>
         <button class="opt" style="text-align:center;min-width:200px" data-a="atmEject">Take card</button></div>`
     : `<h1 style="margin:0;font-size:26px">Insert a card</h1><div class="s13 muted">Cards in your pockets. Each one opens its own account with its PIN.</div>
-        ${a.cards.map((c) => `<button class="opt" data-a="atmInsert" data-v="${esc(c.id)}" style="display:flex;align-items:center;gap:16px"${c.blocked ? ' aria-describedby="b' + esc(c.id) + '"' : ''}><span style="width:64px;height:42px;border-radius:8px;background:${c.kind === 'dept' ? '#0F1A24' : '#1C130D'};border:1px solid var(--line2);flex-shrink:0"></span>
+        ${a.cards.map((c) => `<button class="opt" data-a="atmInsert" data-v="${esc(c.id)}" style="display:flex;align-items:center;gap:16px"${c.blocked ? ' aria-describedby="b' + esc(c.id) + '"' : ''}>${Cards.mini(c)}
           <span class="grow"><span style="display:block">${esc(c.name)}</span><span class="small faint" style="display:block;font-weight:400">${esc(c.holder)} · ${esc(c.account)}</span></span><span class="small ${c.blocked ? 'out' : 'in'}" id="b${esc(c.id)}">${esc(c.blocked ? (c.kind === 'dept' ? 'No cash' : 'Blocked') : 'Ready')}</span></button>`).join('') || '<div class="card faint">You have no bank card. Order one at a bank branch.</div>'}`;
   root.innerHTML = atmShell(screen, S.atmCard ? `Read ${S.atmCard.name} · PIN required` : 'Waiting for a card');
 }
@@ -766,7 +717,6 @@ const H = {
   selAcct: (el) => { S.acct = el.dataset.v; render(); },
   selAcct2: (el) => { S.acct = el.dataset.v; render(); },
   stub: (el) => { S.stub = +el.dataset.v; render(); },
-  card: (el) => { S.card = +el.dataset.v; render(); },
   deposit: (el) => { const id = el.dataset.v || (personal() || {}).id; amountModal('Deposit cash', (v) => act('deposit', { account: id, amount: v.amount, note: v.note }), [{ name: 'note', label: 'Note (optional)', max: 96 }]); },
   withdraw: (el) => { const id = el.dataset.v || (personal() || {}).id; amountModal('Withdraw cash', (v) => act('withdraw', { account: id, amount: v.amount, note: v.note }), [{ name: 'note', label: 'Note (optional)', max: 96 }]); },
   toSavings: () => { const sv = savingsAcc(); if (!sv) return; amountModal('Move to savings', (v) => act('transfer', { from: personal().id, to: sv.id, amount: v.amount, note: 'To savings' })); },
@@ -797,10 +747,6 @@ const H = {
   billOpen: (el) => billDetail(el.dataset.k),
   txOpen: (el) => txDetail(el.dataset.k),
   printStub: (el) => act('printStub', { id: +el.dataset.v }),
-  orderCard: () => {
-    const opts = accounts().filter((a) => a.kind === 'personal' || ((a.kind === 'shared' || a.kind === 'savings') && (a.role === 'owner' || a.role === 'member'))).map((a) => ({ value: a.id, label: acctLabel(a) }));
-    modal({ title: 'Order a debit card', text: `The card goes in your pockets. ${D().cardFee ? `Costs ${fmt(D().cardFee)} unless it's your first card for the account. ` : ''}A replacement cancels the old card.`, fields: [{ name: 'account', label: 'Account', type: 'select', options: opts, value: opts[0] && opts[0].value }, { name: 'pin', label: 'Choose a 4-digit PIN', type: 'password', max: 4, mode: 'numeric' }], confirm: 'Order card', onSubmit: (v) => act('orderCard', v) });
-  },
   freeze: (el) => act('freezeCard', { id: el.dataset.v, frozen: el.dataset.p === '1' }),
   lost: (el) => modal({ title: 'Report this card lost or stolen?', text: 'It stops working at once. Order a replacement at a branch.', confirm: 'Report', danger: true, onSubmit: () => act('reportLost', { id: el.dataset.v }) }),
   setPin: (el) => modal({ title: 'New PIN', fields: [{ name: 'pin', label: '4-digit PIN', type: 'password', max: 4, mode: 'numeric' }], confirm: 'Save PIN', onSubmit: (v) => act('setPin', { id: el.dataset.v, pin: v.pin }) }),
@@ -833,24 +779,7 @@ const H = {
     const bonus = S.payMode === 'bonus';
     modal({ title: `${bonus ? 'Bonus' : 'Pay'} ${fmt(amount)} to ${m.name}?`, confirm: bonus ? 'Pay bonus' : 'Pay', onSubmit: () => (bonus ? socAct('bonus', { cid, amount, note: S.form.payNote }) : socAct('payroll', { lines: [{ cid, amount }], note: S.form.payNote })).then((r) => { if (r && r.ok) { S.form.payAmount = ''; S.form.payNote = ''; render(); } }) });
   },
-  cardCat: (el) => { const a = S.form.allowed; a[el.dataset.v] = !a[el.dataset.v]; render(); },
-  issueCard: () => {
-    const cid = S.form.cardCid || (S.soc.staff.find((m) => m.online) || {}).cid;
-    socAct('issueCard', { cid, weekLimit: +(S.form.cardLimit || S.soc.defaultCardLimit), purpose: S.form.cardPurpose, allowed: S.form.allowed });
-  },
-  manageCard: (el) => {
-    const c = S.soc.cards.find((x) => x.id === el.dataset.v);
-    modal({ title: `Card ${c.id} · ${c.holder}`, fields: [{ name: 'weekLimit', label: 'Weekly limit', type: 'number', value: c.limit },
-      ...Object.entries(S.soc.categories).map(([k, v]) => ({ name: 'cat_' + k, label: 'Works at: ' + v, type: 'check', value: !!c.allowed[k] })),
-      { name: 'frozen', label: 'Frozen', type: 'check', value: c.status === 'frozen' }, { name: 'cancel', label: 'Cancel this card for good', type: 'check' }], confirm: 'Save',
-      onSubmit: (v) => {
-        if (v.cancel) return socAct('cancelCard', { id: c.id });
-        const allowed = {};
-        Object.keys(S.soc.categories).forEach((k) => { if (v['cat_' + k]) allowed[k] = true; });
-        socAct('updateCard', { id: c.id, weekLimit: +v.weekLimit, allowed, frozen: v.frozen, unlock: true });
-      } });
-  },
-  atmInsert: (el) => { const c = S.atm.cards.find((x) => x.id === el.dataset.v); if (c.blocked) return toast(c.blocked, false); S.atmCard = c; S.pin = ''; S.atmMsg = ''; render(); },
+  atmInsert: (el) => { const c = S.atm.cards.find((x) => x.id === el.dataset.v); if (c.blocked) { post('atmTried', { id: c.id }); return toast(c.blocked, false); } S.atmCard = c; S.pin = ''; S.atmMsg = ''; render(); },
   atmEject: () => { S.atmCard = null; S.pin = ''; render(); },
   key: (el) => atmKey(el.dataset.v),
   atmCash: (el) => act('withdraw', { account: accounts()[0].id, amount: +el.dataset.v }),
@@ -906,6 +835,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.action === 'locale') { S.currency = (m.data && m.data.currency) || 'USD'; return; }
+  Cards.reset();
   S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.sq = ''; S.sfilter = 'all'; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
   if (m.action === 'open') { S.data = m.data; S.view = m.data && m.data.atm ? 'atm' : 'bank'; S.tab = 'overview'; }
   else if (m.action === 'openAtm') { S.atm = m.data; S.atmCard = null; S.pin = ''; S.atmMsg = ''; S.view = 'atmCards'; S.data = S.data || { bankName: 'Blaze Banking' }; }
@@ -925,10 +855,12 @@ const Mock = {
       recent: [{ title: 'City', message: 'Budget · ambulance', amount: 28000, type: 'withdraw', time: now - 5 * h }, { title: 'City', message: 'income tax', amount: 144, type: 'deposit', time: now - h }],
       departments: [{ job: 'police', label: 'LSPD', balance: 412300, weekIn: 52000, weekOut: 38100, payroll: 21400, stubs: 61, cards: 9, cardSpend: 4320, staff: 7 }, { job: 'ambulance', label: 'Los Santos EMS', balance: 286940, weekIn: 48210, weekOut: 31604, payroll: 18200, stubs: 48, cards: 5, cardSpend: 1840, staff: 4 }] };
     if (name === 'society') return Mock.soc();
+    if (name === 'societyAction' && body.name === 'issueCard') return { ok: true, msg: 'Card issued (preview).', extra: { id: 'AMBU-D-0944' }, society: Mock.soc() };
     if (name === 'societyAction') return { ok: true, msg: 'Done (preview).', society: Mock.soc() };
     if (name === 'atmPin') return { ok: true, data: { ...Mock.data(), atm: true, accounts: [{ ...Mock.data().accounts[0], card: { id: 'BLZ-C-4821', last4: '4821', limit: 5000, left: 4700 } }] } };
     if (name === 'atmCards') return Mock.atm();
     if (name === 'action') {
+      if (body.name === 'orderCard') { const first = !!Mock.first; if (body.data.pin === '0000') return { ok: false, msg: 'Refused (preview, PIN 0000).' }; Mock.first = false; Mock.made = body.data.design; return { ok: true, msg: 'Card issued.', extra: { id: 'BLZ-C-4821', last4: '4821', first, deposit: body.data.deposit }, data: Mock.data() }; }
       if (body.name === 'previewTransfer') return { ok: true, extra: { label: 'Mara Quinn', fee: Math.min(5000, Math.round((+body.data.amount || 0) * 0.01)) } };
       if (body.name === 'getMembers') return { ok: true, extra: { canManage: true, members: [{ cid: 'ABC12345', name: 'Alex Rivera', owner: true, deposit: true, withdraw: true }, { cid: 'QRS55555', name: 'Mara Quinn', deposit: true, withdraw: false }] } };
       return { ok: true, msg: 'Done (preview).', data: Mock.data() };
@@ -960,10 +892,12 @@ const Mock = {
         { id: 2291, kind: 'paycheck', job: 'Los Santos EMS', grade: 'Captain', gross: 1200, tax: 144, net: 1056, paidFrom: 'ambulance', issuedBy: 'Automatic', period: 'Every 10 min on duty', time: now - 2 * h },
         { id: 2290, kind: 'bonus', job: 'Los Santos EMS', grade: 'Captain', gross: 500, tax: 60, net: 440, paidFrom: 'ambulance', issuedBy: 'Dr. A. Reyes', note: 'Great work on the Paleto pileup.', time: now - d - 5 * h },
         { id: 2284, kind: 'payroll', job: 'Los Santos EMS', grade: 'Captain', gross: 1189, tax: 143, net: 1046, paidFrom: 'ambulance', issuedBy: 'Dr. A. Reyes', hours: 14.5, period: 'Dec 8 – Dec 14', time: now - 2 * d }] },
-      cards: [
-        { id: 'BLZ-C-4821', last4: '4821', kind: 'personal', account: 'ABC12345', accountName: 'Personal checking', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', hasPin: true, wrongPins: 0, maxWrong: 3, created: now - 90 * d, expires: now + 900 * d, spent: 300, limit: 5000, carried: true, activity: [{ amount: 300, what: 'ATM withdrawal', time: now - 3 * d }] },
-        { id: 'AMBU-D-0917', last4: '0917', kind: 'dept', account: 'ambulance', accountName: 'Los Santos EMS', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', issuedBy: 'Dr. A. Reyes', purpose: 'Fuel + supplies', allowed: { fuel: true, pharmacy: true }, spent: 1340, limit: 2500, created: now - 30 * d, carried: true, activity: [{ amount: 92, what: 'Ron fuel · Route 68', time: now - 2 * d }] },
-        { id: 'BLZ-C-3307', last4: '3307', kind: 'personal', account: 'BLZ-50112', accountName: 'Apartment 4B', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'lost', hasPin: true, wrongPins: 3, maxWrong: 3, created: now - 200 * d, expires: now + 400 * d, spent: 0, limit: 5000, activity: [] }],
+      cardFee: 150, categories: { fuel: 'Fuel', pharmacy: 'Pharmacy', hardware: 'Hardware', food: 'Food', mechanic: 'Mechanic', any: 'Anything legal' },
+      cardOrder: { designs: [{ id: 'ember', label: 'Emberline', price: 0 }, { id: 'night', label: 'Night Shift', price: 250 }, { id: 'coast', label: 'Sundown', price: 250 }, { id: 'steel', label: 'Cold Steel', price: 1500 }], maxLimit: 5000, had: Mock.first ? {} : { ABC12345: true }, first: !!Mock.first, firstFree: true, deposit: !!Mock.first },
+      cards: Mock.first ? [] : [
+        { id: 'BLZ-C-4821', design: Mock.made || 'ember', last4: '4821', kind: 'personal', account: 'ABC12345', accountName: 'Personal checking', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', hasPin: true, wrongPins: 0, maxWrong: 3, created: now - 90 * d, expires: now + 900 * d, spent: 300, limit: 5000, carried: true, activity: [{ amount: 300, what: 'ATM withdrawal', time: now - 3 * d }] },
+        { id: 'AMBU-D-0917', last4: '0917', kind: 'dept', look: 'ems', account: 'ambulance', accountName: 'Los Santos EMS', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', issuedBy: 'Dr. A. Reyes', purpose: 'Fuel + supplies', allowed: { fuel: true, pharmacy: true }, spent: 1340, limit: 2500, created: now - 30 * d, carried: true, activity: [{ amount: 92, what: 'Ron fuel · Route 68', time: now - 2 * d }] },
+        { id: 'BLZ-C-3307', design: 'coast', last4: '3307', kind: 'personal', account: 'BLZ-50112', accountName: 'Apartment 4B', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'lost', hasPin: true, wrongPins: 3, maxWrong: 3, created: now - 200 * d, expires: now + 400 * d, spent: 0, limit: 5000, activity: [] }],
       bills: (() => { const sentBills = [{ id: 1210, src: 'blaze', to: 'Jordan Lee', from: 'Los Santos EMS', issuer: 'Alex Rivera', reason: 'Treatment + 1 more', amount: 470, status: 'open', created: now - 3600, due: now + 2 * d, items: [{ label: 'Treatment', qty: 1, price: 350 }, { label: 'Bandages', qty: 3, price: 40 }], note: 'Pay at Pillbox or in the app.' }, { id: 1204, src: 'blaze', to: 'Sam Okafor', from: 'Los Santos EMS', issuer: 'Alex Rivera', reason: 'Medical report', amount: 120, status: 'paid', created: now - 2 * d, paid: now - d, items: [{ label: 'Medical report', qty: 1, price: 120 }] }, { id: 1188, src: 'blaze', to: 'Riley Park', from: 'Los Santos EMS', issuer: 'Alex Rivera', reason: 'Ambulance transport', amount: 500, status: 'open', created: now - 6 * d, due: now - 3 * d, overdue: true, reminded: now - d, items: [{ label: 'Ambulance transport', qty: 1, price: 500 }] }];
         return { canSend: true, command: 'bill', sent: sentBills,
           open: [{ id: 1201, src: 'blaze', from: 'LSPD', issuer: 'Ofc. Daniels', reason: 'Speeding + 1 more', amount: 750, created: now - 4 * d, due: now - d, overdue: true, status: 'open', items: [{ label: 'Speeding', qty: 1, price: 250 }, { label: 'Reckless driving', qty: 1, price: 500 }], note: '92 in a 55 on Route 68.' }, { id: 1199, src: 'blaze', from: "Benny's Motorworks", issuer: 'Benny', reason: 'Repair + 2 more', amount: 1180, created: now - d, due: now + 2 * d, status: 'open', items: [{ label: 'Repair', qty: 1, price: 600 }, { label: 'Bodywork', qty: 1, price: 400 }, { label: 'Parts', qty: 2, price: 90 }] }],
@@ -975,19 +909,20 @@ const Mock = {
   },
   soc() {
     const now = Math.floor(Date.now() / 1000), d = 86400;
-    return { job: 'ambulance', label: 'Los Santos EMS', balance: 286940, weekIn: 48210, weekOut: 31604, lowWarn: 50000, runwayWeeks: null, payrollSince: now - 7 * d, payrollOn: true, cardsOn: true, maxBonus: 5000, maxPay: 25000, incomeRate: 12, defaultCardLimit: 1000,
+    return { job: 'ambulance', label: 'Los Santos EMS', balance: 286940, weekIn: 48210, weekOut: 31604, lowWarn: 50000, runwayWeeks: null, payrollSince: now - 7 * d, payrollOn: true, cardsOn: true, maxBonus: 5000, maxPay: 25000, incomeRate: 12, defaultCardLimit: 1000, maxCardLimit: 25000, cardLook: new URLSearchParams(location.search).get('look') || 'ems',
       categories: { fuel: 'Fuel', pharmacy: 'Pharmacy', hardware: 'Hardware', food: 'Food', mechanic: 'Mechanic', any: 'Anything legal' },
       grades: [{ level: 0, name: 'Trainee', view: true, deposit: false, withdrawDaily: 0 }, { level: 1, name: 'EMT', view: true, deposit: true, withdrawDaily: 0 }, { level: 2, name: 'Paramedic', view: true, deposit: true, withdrawDaily: 0 }, { level: 3, name: 'Captain', view: true, deposit: true, withdrawDaily: 5000 }, { level: 4, name: 'Chief', isboss: true }],
       staff: [{ cid: 'ABC12345', name: 'Alex Rivera', gradeLabel: 'Chief', hours: 18, rate: 120, online: true, onduty: true, isMe: true }, { cid: 'QRS55555', name: 'Mara Quinn', gradeLabel: 'Paramedic', hours: 21, rate: 64, online: false }, { cid: 'JKL22222', name: 'Jordan Lee', gradeLabel: 'EMT', hours: 9.5, rate: 54, online: true, onduty: true }, { cid: 'SAM33333', name: 'Sam Okafor', gradeLabel: 'Trainee', hours: 3, rate: 30, online: true }],
       cards: [{ id: 'AMBU-D-0917', holder: 'Alex Rivera', purpose: 'Fuel + supplies', limit: 2500, spent: 1340, status: 'active', allowed: { fuel: true, pharmacy: true }, issuedBy: 'Dr. A. Reyes' }, { id: 'AMBU-D-0922', holder: 'Mara Quinn', purpose: 'Fuel', limit: 500, spent: 480, status: 'active', allowed: { fuel: true }, issuedBy: 'Alex Rivera' }, { id: 'AMBU-D-0901', holder: 'Casey Ward', limit: 500, spent: 0, status: 'cancelled', allowed: { fuel: true } }],
       billsOn: true, bills: Mock.data().bills.business[0], collectOn: true, paycheckMode: 'collect', paycheckWaiting: { people: 3, total: 5412 }, history: [{ title: 'Withdrawal · Supplies run', message: 'Supplies run (Boss menu)', amount: 1, type: 'withdraw', time: now - 600, by: 'Alex Rivera', byRank: 'Captain', source: 'Boss menu', issuer: 'Los Santos EMS', receiver: 'Boss menu', id: 'TX-88213' }, { title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d, by: 'Alex Rivera', byRank: 'Captain', issuer: 'Los Santos EMS', receiver: 'Mara Quinn', id: 'TX-88190' }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
   },
-  atm() { return { requireCard: true, cards: [{ id: 'BLZ-C-4821', kind: 'personal', name: 'Blaze Banking Debit ·· 4821', holder: 'Alex Rivera', account: 'Personal checking' }, { id: 'AMBU-D-0917', kind: 'dept', name: 'Los Santos EMS ·· 0917', holder: 'Alex Rivera', account: 'Los Santos EMS', blocked: "Department cards can't take cash." }] }; },
+  atm() { return { requireCard: true, cards: [{ id: 'BLZ-C-4821', design: 'ember', kind: 'personal', name: 'Blaze Banking Debit ·· 4821', holder: 'Alex Rivera', account: 'Personal checking' }, { id: 'AMBU-D-0917', look: 'ems', kind: 'dept', name: 'Los Santos EMS ·· 0917', holder: 'Alex Rivera', account: 'Los Santos EMS', blocked: "Department cards can't take cash." }] }; },
 };
 
 if (!IN_GAME) {
-  // preview in a normal browser: ?view=atm | society | city
+  // preview in a normal browser: ?view=atm | society | city | first (never had a card); &look=police for another department card
   const v = new URLSearchParams(location.search).get('view');
-  window.postMessage(v === 'atm' ? { action: 'openAtm', data: Mock.atm() } : v === 'society' ? { action: 'openSociety', data: Mock.soc() } : v === 'city' ? { action: 'openCity', data: Mock.post('city') } : { action: 'open', data: Mock.data() }, '*');
+  Mock.first = v === 'first';
+  window.addEventListener('load', () => window.postMessage(v === 'atm' ? { action: 'openAtm', data: Mock.atm() } : v === 'society' ? { action: 'openSociety', data: Mock.soc() } : v === 'city' ? { action: 'openCity', data: Mock.post('city') } : { action: 'open', data: Mock.data() }, '*'));
   if (v === 'atm' || v === 'society' || v === 'city') S.data = Mock.data();
 }

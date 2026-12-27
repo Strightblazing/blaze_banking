@@ -14,8 +14,9 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | Part | What players get |
 |---|---|
 | **Bank app** | Overview with a 14-day in / out chart, Activity with filters and search, Transfers, Accounts and members. Opens at a bank branch. |
-| **Debit cards** | A card is an item (`blaze_bankcard`). ATMs need a card and its 4-digit PIN. Freeze, report lost, change the PIN and set a daily ATM limit in the app. 3 wrong PINs lock it. The first card for an account is free. |
-| **Department cards** | Bosses issue cards (`blaze_deptcard`) that charge the society account. Each one has a weekly limit and a list of places it works (fuel, pharmacy, ...). No cash, no transfers. A card stops working when its holder leaves the job. |
+| **Debit cards** | A card is an item (`blaze_bankcard`). ATMs need a card and its 4-digit PIN. Players pick a design, put cash in on their first card and hold to make it. Freeze, report lost, change the PIN and set a daily ATM limit in the app. 3 wrong PINs lock it. The first card for an account is free. |
+| **Stolen card alert** | Someone else tries a card reported lost or stolen: a chance the police get a call (`Config.cards.stolenAlert`). |
+| **Department cards** | Bosses issue cards (`blaze_deptcard`) that charge the society account. Each one has a weekly limit and a list of places it works (fuel, pharmacy, ...). No cash, no transfers. The card shows the job's own label and artwork. It stops working when its holder leaves the job. |
 | **Pay stubs** | Every paycheck, payroll run and bonus gets a stub with gross, income tax and net. A stub can be printed as an item (`blaze_paystub`). |
 | **Society screen** (bosses) | Balance, runway, who can view, deposit and withdraw per rank with daily limits, and a history of who did what. **Payroll:** hours on duty × the rank's hourly rate, every amount can be changed, offline staff are paid too. Pay one person and bonuses. |
 | **Savings** | Weekly interest (capped), a goal with a progress bar. |
@@ -209,6 +210,19 @@ Clicking a transaction opens its details: who did it (with their rank), the reas
 
 Everything is in `config.lua`: bills, the bank creator, card fees and limits, department card categories, ATM fee, pay stub retention, payroll caps,
 savings rate and caps, repeating transfer limits, government jobs, and the bank branches.
+
+### Cards
+
+| Setting (`Config.cards`) | What it does |
+|---|---|
+| `designs` | Designs offered and their price on top of the card fee. Looks only, every card has the same limits. |
+| `openingDeposit` | Let players put cash in while making their first card. |
+| `deptLooks`, `deptDefaultLook` | Artwork per job: `ems`, `police`, `fire`, `mechanic`, `city`, or a colour like `#5B3B73`. |
+| `stolenAlert` | `chance`, `cooldown`, `jobs`, `code` and which dispatch gets it. |
+
+To see the first-card screens again, admins use `/bankreset` (or `/bankreset 12` for a player). It clears that character's cards, bank
+history, pay stubs and repeating transfers. Money, bills, savings and shared accounts stay, and a copy goes to the table
+`blaze_bank_reset_backup`.
 
 ## Credits
 
