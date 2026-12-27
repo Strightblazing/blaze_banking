@@ -7,12 +7,17 @@ Collect = {}
 local C = Config.paychecks or {}
 local money = Bank.money
 local modes = {} -- [job] = 'deposit' | 'collect' (what the boss picked)
+local prefs = {} -- [citizenid] = { mode = 'deposit' | 'collect' | nil, signature = strokes | 'type' | nil }, read when first needed
+local SHOWN = 6  -- checks shown one by one in the app
 
 CreateThread(function()
     MySQL.query.await([[CREATE TABLE IF NOT EXISTS `blaze_bank_held_pay` (
         `id` int unsigned NOT NULL AUTO_INCREMENT, `citizenid` varchar(50) NOT NULL, `job` varchar(50) NULL, `job_label` varchar(64) NULL,
         `amount` int NOT NULL, `created_at` int NOT NULL,
         PRIMARY KEY (`id`), INDEX `cid` (`citizenid`), INDEX `job` (`job`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;]])
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS `blaze_bank_prefs` (
+        `citizenid` varchar(50) NOT NULL, `paycheck` varchar(10) NULL, `signature` TEXT NULL,
+        PRIMARY KEY (`citizenid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;]])
     while not Bank.ready do Wait(100) end -- main.lua creates blaze_bank_society (first start on a new database)
     local has = MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blaze_bank_society' AND COLUMN_NAME = 'paycheck_mode']])
@@ -31,6 +36,28 @@ function Collect.mode(job)
     return m == 'collect' and 'collect' or 'deposit'
 end
 
+local function prefOf(cid)
+    if not prefs[cid] then
+        local r = MySQL.single.await('SELECT paycheck, signature FROM blaze_bank_prefs WHERE citizenid = ?', { cid }) or {}
+        local ok, sig = pcall(json.decode, r.signature or 'null')
+        prefs[cid] = { mode = r.paycheck, signature = ok and sig or nil }
+    end
+    return prefs[cid]
+end
+
+--- How this player gets paid: their own pick (Config.paychecks.playerChoice), else the job's
+function Collect.modeFor(cid, job)
+    if not Collect.enabled() then return 'deposit' end
+    local m = C.playerChoice ~= false and cid and prefOf(cid).mode
+    if m == 'deposit' or m == 'collect' then return m end
+    return Collect.mode(job)
+end
+
+--- What a paycheck is for ("Operational payroll")
+function Collect.memo(job)
+    return (C.memos or {})[job or ''] or C.memo or 'Operational payroll'
+end
+
 --- Boss picks the mode for their job. src: the boss (logged); checked by the callers.
 function Collect.setMode(job, mode, src)
     if not Collect.enabled() then return false, 'Collecting paychecks at the bank is turned off on this server.' end
@@ -47,8 +74,8 @@ end
 function Collect.pay(player, net, job, jobLabel)
     net = math.floor(tonumber(net) or 0)
     if net <= 0 or not player then return false end
-    if Collect.mode(job) == 'collect' then
-        local cid = GetIdentifier(player)
+    local cid = GetIdentifier(player)
+    if Collect.modeFor(cid, job) == 'collect' then
         local id = MySQL.insert.await('INSERT INTO blaze_bank_held_pay (citizenid, job, job_label, amount, created_at) VALUES (?, ?, ?, ?, ?)',
             { cid, job, jobLabel, net, os.time() })
         if id then return true end
@@ -61,6 +88,15 @@ end
 function Collect.waiting(cid)
     local r = MySQL.single.await('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total, MIN(created_at) AS oldest FROM blaze_bank_held_pay WHERE citizenid = ?', { cid }) or {}
     return { count = tonumber(r.n) or 0, total = tonumber(r.total) or 0, oldest = r.oldest }
+end
+
+--- The oldest waiting checks, for the envelope in the app
+local function waitingList(cid)
+    local out = {}
+    for _, r in ipairs(MySQL.query.await('SELECT id, job, job_label, amount, created_at FROM blaze_bank_held_pay WHERE citizenid = ? ORDER BY id ASC LIMIT ' .. SHOWN, { cid }) or {}) do
+        out[#out + 1] = { id = r.id, no = r.id, job = r.job_label or r.job, amount = r.amount, time = r.created_at, memo = Collect.memo(r.job) }
+    end
+    return out
 end
 
 ---------------------------------------------------------------------------
@@ -85,7 +121,17 @@ exports('GetWaitingPay', function(cid) return Collect.waiting(cid) end)
 table.insert(DataHooks, function(_, d, ctx)
     d.features.collect = Collect.enabled()
     local w = Collect.waiting(ctx.cid)
-    if w.count > 0 then d.heldPay = w end
+    if ctx.session.atm then
+        if w.count > 0 then d.heldPay = w end
+        return
+    end
+    if w.count > 0 then
+        w.list = waitingList(ctx.cid)
+        d.heldPay = w
+    end
+    local job = GetJobInfo(ctx.Player)
+    d.payOptions = { sign = C.sign ~= false, signature = C.sign ~= false and prefOf(ctx.cid).signature or nil,
+        choice = Collect.enabled() and C.playerChoice ~= false, mode = Collect.modeFor(ctx.cid, job and job.name) }
 end)
 
 Actions.collectPay = function(src, data)
@@ -94,6 +140,19 @@ Actions.collectPay = function(src, data)
     local cid, Player = Bank.cidOf(src)
     if not cid or not Player then return false, 'No character.' end
     local to = data.to == 'cash' and 'cash' or 'bank'
+    if data.id ~= nil then -- one check
+        local id = math.floor(tonumber(data.id) or 0)
+        local r = MySQL.single.await('SELECT job, job_label, amount FROM blaze_bank_held_pay WHERE id = ? AND citizenid = ?', { id, cid })
+        if not r or (tonumber(MySQL.update.await('DELETE FROM blaze_bank_held_pay WHERE id = ? AND citizenid = ?', { id, cid })) or 0) ~= 1 then
+            return false, 'That paycheck was already collected.'
+        end
+        AddMoney(Player, r.amount, to, 'paycheck')
+        if to == 'bank' then
+            Bank.transaction(cid, 'Paycheck collected', r.amount, ('%s · %s'):format(Collect.memo(r.job), r.job_label or r.job or 'Employer'),
+                r.job_label or r.job or 'Employer', GetCharacterName(Player), 'deposit', nil, 'paycheck')
+        end
+        return true, to == 'cash' and ('%s in cash.'):format(money(r.amount)) or ('%s deposited into checking.'):format(money(r.amount))
+    end
     local row = MySQL.single.await('SELECT MAX(id) AS last, COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM blaze_bank_held_pay WHERE citizenid = ?', { cid }) or {}
     local last, total = tonumber(row.last), tonumber(row.total) or 0
     if not last or total <= 0 then return false, 'No paychecks are waiting for you.' end
@@ -103,10 +162,52 @@ Actions.collectPay = function(src, data)
     AddMoney(Player, total, to, 'paycheck')
     local what = n == 1 and '1 paycheck' or ('%d paychecks'):format(n)
     if to == 'bank' then
-        Bank.transaction(cid, 'Paychecks collected', total, ('%s collected at %s'):format(what, s.branchLabel or 'the bank'),
+        Bank.transaction(cid, 'Paychecks collected', total, ('%s · %s collected at %s'):format(C.memo or 'Operational payroll', what, s.branchLabel or 'the bank'),
             'Paychecks', GetCharacterName(Player), 'deposit', nil, 'paycheck')
     end
     return true, to == 'cash' and ('%s in cash (%s).'):format(money(total), what) or ('%s deposited into checking (%s).'):format(money(total), what)
+end
+
+--- A player's own pick: direct deposit or collect at the bank
+Actions.payMode = function(src, data)
+    if not Collect.enabled() or C.playerChoice == false then return false, 'Your job decides how you get paid.' end
+    if data.mode ~= 'deposit' and data.mode ~= 'collect' then return false, 'Pick direct deposit or collect at the bank.' end
+    local cid = Bank.cidOf(src)
+    if not cid then return false, 'No character.' end
+    local p = prefOf(cid)
+    MySQL.insert.await('INSERT INTO blaze_bank_prefs (citizenid, paycheck) VALUES (?, ?) ON DUPLICATE KEY UPDATE paycheck = VALUES(paycheck)', { cid, data.mode })
+    p.mode = data.mode
+    return true, data.mode == 'collect' and 'Your paychecks now wait at the bank for you.' or 'Your paychecks now go straight into your account.'
+end
+
+--- Checks a drawn signature: up to 40 lines and 1300 points on the 560 x 190 pad
+function Collect.cleanSignature(v)
+    if v == 'type' then return v end
+    if type(v) ~= 'table' or #v < 1 or #v > 40 then return nil end
+    local out, n = {}, 0
+    for i = 1, #v do
+        local line = v[i]
+        if type(line) ~= 'table' or #line < 1 then return nil end
+        out[i] = {}
+        for k = 1, #line do
+            local p = line[k]
+            local x, y = type(p) == 'table' and tonumber(p[1]), type(p) == 'table' and tonumber(p[2])
+            n = n + 1
+            if not x or not y or n > 1300 or not (x >= 0 and x <= 560 and y >= 0 and y <= 190) then return nil end
+            out[i][k] = { math.floor(x), math.floor(y) }
+        end
+    end
+    return out
+end
+
+Actions.saveSignature = function(src, data)
+    local cid = Bank.cidOf(src)
+    local sig = C.sign ~= false and Collect.cleanSignature(data.sig)
+    if not cid or not sig then return false, 'That signature could not be saved.' end
+    local p = prefOf(cid)
+    MySQL.insert.await('INSERT INTO blaze_bank_prefs (citizenid, signature) VALUES (?, ?) ON DUPLICATE KEY UPDATE signature = VALUES(signature)', { cid, json.encode(sig) })
+    p.signature = sig
+    return true
 end
 
 ---------------------------------------------------------------------------

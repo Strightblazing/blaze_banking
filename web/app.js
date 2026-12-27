@@ -106,6 +106,7 @@ function close() {
   root.classList.add('hidden');
   S.view = null;
   Cards.reset();
+  Paychecks.reset();
   Atm.reset();
   lastScreen = null;
   post('close');
@@ -208,7 +209,7 @@ function heldBanner() {
   const h = D().heldPay;
   if (!h || !h.count) return '';
   return `<section class="held"><span class="held-i">${ico('stub', 20)}</span><div class="grow"><b class="num">${fmt(h.total)}</b> in ${h.count === 1 ? '1 paycheck' : h.count + ' paychecks'} waiting for you${h.oldest ? `<span class="faint"> · oldest ${when(h.oldest)}</span>` : ''}</div>
-    <button class="btn pri sm" data-a="collectPay" data-v="bank">Deposit to checking</button><button class="btn sm" data-a="collectPay" data-v="cash">Take as cash</button></section>`;
+    <button class="btn pri sm" data-a="openPay">Collect</button>${(D().payOptions || {}).sign === false ? '<button class="btn sm" data-a="collectPay" data-v="bank">Deposit all</button>' : ''}</section>`;
 }
 
 /* the banknote rosette behind the balance (same as the ATM's waiting screen) */
@@ -326,7 +327,16 @@ function vActivity() {
 }
 
 /* ---- pay stubs ---- */
-function vStubs() {
+/* how this player gets paid (Config.paychecks.playerChoice) and their signature */
+function payChoice() {
+  const o = D().payOptions || {};
+  if (!o.choice) return '';
+  return `<section class="card between" style="margin-bottom:20px;padding:16px 22px"><div class="grow"><h2>How you get paid</h2><div class="s13 faint" style="margin-top:4px">${o.mode === 'collect' ? 'Your paychecks wait at any bank branch until you collect them.' : 'Your paychecks go straight into your account.'}</div></div>
+    ${o.sign ? `<button class="btn sm" data-a="newSign">${o.signature ? 'Change signature' : 'Set up signature'}</button>` : ''}
+    <div class="seg">${[['deposit', 'Direct deposit'], ['collect', 'Collect at the bank']].map(([m, t]) => `<button class="${o.mode === m ? 'on' : ''}" aria-pressed="${o.mode === m}" data-a="payMode" data-v="${m}">${t}</button>`).join('')}</div></section>`;
+}
+function vStubs() { return payChoice() + stubList(); }
+function stubList() {
   const st = D().stubs || { list: [] };
   if (!st.list.length) return '<div class="card faint">No pay stubs yet. Every paycheck, payroll run and bonus gets one here.</div>';
   const s = st.list[Math.min(S.stub, st.list.length - 1)];
@@ -736,6 +746,7 @@ const H = {
   sfilter: (el) => { S.sfilter = el.dataset.v; render(); },
   payMode: (el) => { S.payMode = el.dataset.v; render(); },
   payCollect: (el) => { if (el.dataset.v !== S.soc.paycheckMode) socAct('paycheckMode', { mode: el.dataset.v }); },
+  openPay: () => Paychecks.open(), newSign: () => Paychecks.newSign(), payMode: (el) => act('payMode', { mode: el.dataset.v }),
   collectPay: (el) => act('collectPay', { to: el.dataset.v }),
   payToggle: (el) => { const l = S.payroll[el.dataset.v]; l.on = !l.on; render(); },
   accFlip: (el) => { const a = accDraft(el.dataset.v), k = el.dataset.k; a[k] = !a[k]; render(); },
@@ -823,7 +834,7 @@ function rerenderKeepFocus(id) {
 
 document.addEventListener('keydown', (e) => {
   if (!S.view) return;
-  if (e.key === 'Escape') { if (modalEl.innerHTML) modalEl.innerHTML = ''; else close(); return; }
+  if (e.key === 'Escape') { if (Paychecks.escape()) return; if (modalEl.innerHTML) modalEl.innerHTML = ''; else close(); return; }
   if (S.view === 'atmCards' || S.view === 'atm') Atm.key(e);
 });
 
@@ -833,6 +844,7 @@ window.addEventListener('message', (e) => {
   if (m.action === 'portrait') return; // atm.js
   if (m.action === 'locale') { S.currency = (m.data && m.data.currency) || 'USD'; return; }
   Cards.reset();
+  Paychecks.reset();
   Atm.reset();
   S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.sq = ''; S.sfilter = 'all'; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
   if (m.action === 'open') { S.data = m.data; S.view = m.data && m.data.atm ? 'atm' : 'bank'; S.tab = 'overview'; }
@@ -875,7 +887,8 @@ const Mock = {
       bankName: Brand.name, currency: 'USD', branch: 'Fleeca · Legion Square',
       player: { cid: 'ABC12345', name: 'Alex Rivera', job: 'Los Santos EMS', grade: 'Captain', cash: 1284 },
       features: { cards: true, stubs: true, savings: true, recurring: true, bills: true, printStub: true, canCreate: true, collect: true },
-      heldPay: { count: 3, total: 3168, oldest: now - 26 * 60 },
+      heldPay: { count: 3, total: 3168, oldest: now - 26 * 60, list: [26, 16, 6].map((m, i) => ({ id: 20418 + i, no: 20418 + i, job: 'Los Santos EMS', amount: 1056, time: now - m * 60, memo: 'Operational payroll' })) },
+      payOptions: { sign: Mock.sign !== false, choice: true, mode: 'collect' },
       economy: { on: true, transferRate: 1, transferCap: 5000, incomeRate: 12, cardFee: 150, atmFee: 2 }, cardFee: 150,
       categories: { fuel: 'Fuel', pharmacy: 'Pharmacy', hardware: 'Hardware', food: 'Food', mechanic: 'Mechanic', any: 'Anything legal' },
       savings: { rate: 1.5, maxBalance: 250000, maxInterest: 5000 }, government: true, bossOf: [{ job: 'ambulance', label: 'Los Santos EMS' }],

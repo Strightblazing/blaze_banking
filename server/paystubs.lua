@@ -22,7 +22,7 @@ function Stubs.add(s)
         s.citizenid, s.name, s.job, s.jobLabel, s.gradeLabel, s.kind or 'paycheck', gross, tax, net, s.paidFrom, s.issuedBy,
         s.note and Bank.clean(s.note):sub(1, 160) or nil, s.hours, s.period, os.time() })
     local title = ({ paycheck = 'Paycheck', payroll = 'Payroll', bonus = 'Bonus' })[s.kind or 'paycheck'] or 'Pay'
-    if not s.held then Bank.transaction(s.citizenid, title, net, ('%s · stub #%s%s'):format(s.jobLabel or s.job or 'Employer', id or '?', tax > 0 and (' · ' .. money(tax) .. ' tax') or ''),
+    if not s.held then Bank.transaction(s.citizenid, title, net, ('%s%s · stub #%s%s'):format((s.kind or 'paycheck') == 'paycheck' and Collect.memo(s.job) .. ' · ' or '', s.jobLabel or s.job or 'Employer', id or '?', tax > 0 and (' · ' .. money(tax) .. ' tax') or ''),
         s.jobLabel or s.job or 'Employer', s.name or s.citizenid, 'deposit', nil, s.kind == 'bonus' and 'bonus' or 'paycheck') end
     local Player = GetPlayerObjectFromID(s.citizenid)
     if Player then TriggerClientEvent('blaze_banking:client:payStub', GetSource(Player), { id = id, kind = s.kind or 'paycheck', net = net, gross = gross, tax = tax, job = s.jobLabel, held = s.held == true }) end

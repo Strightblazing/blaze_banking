@@ -97,6 +97,8 @@ bank) or **Collect at the bank** (they wait at any bank branch). Players see "Pa
 app at a branch (not at an ATM) and pick **Deposit to checking** or **Take as cash**. Waiting paychecks never expire.
 Bosses set it in Blaze Boss Menu > Funds > Paychecks or on the society screen. Payroll runs and bonuses always go to the
 bank. `Config.paychecks` sets the default for jobs whose boss hasn't picked, and `collect = false` turns the option off.
+Players can pick for themselves on the Pay stubs page (`playerChoice`). Collecting opens an envelope with a paper check per
+paycheck; `sign` turns signing the back on or off, and `memo` / `memos` set what the check says it's for.
 
 ## Blaze Economy
 
@@ -172,10 +174,11 @@ The event `Renewed-Banking:client:openBankUI` still opens the bank.
 `/bill` opens the billing menu (ox_lib):
 
 - **Send a bill:** pick someone within `distance`, then build the bill: add lines from your job's price list
-  (`Config.bills.presets`) or your own, change quantity and price, add a note, set the due date, choose to bill as your job
+  (`Config.bills.presets`, sorted into groups; tap to add) or your own, change quantity and price, add a note, set the due date, choose to bill as your job
   (on duty) or yourself, and send. They get a popup to pay now or later.
 - **Bills to pay:** yours, with due dates and overdue ones marked. Pay one, or all at once.
 - **Bills you sent:** with Remind (the payer gets a notice, once every `remindCooldown` minutes) and Cancel.
+- **Price list** (bosses): add, change, group and remove your job's prices in game. Saved in `blaze_bank_prices`.
 - **Your business's bills** (bosses, or everyone on the job with `businessView = 'all'`): open and overdue totals, paid
   this week, who billed what in the last 30 days, and every bill with Remind and Cancel.
 

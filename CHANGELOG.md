@@ -9,6 +9,13 @@
   paychecks and icons on your other accounts. Cash on hand in the menu shows the amount only.
 - **Who can touch the money:** switches per rank, and withdrawing is Not allowed, Daily limit or No limit instead of 0 and -1. Change several
   ranks, then save them together.
+- **/bill:** picking someone opens your price list, sorted into groups. Tap items to add them, tap again for one more; long lists have a search.
+- **Price lists in game:** bosses add, change, group and remove their job's prices in `/bill` > Price list (`Config.bills.priceEditor`). The lists in
+  `Config.bills.presets` are the starting point.
+- **Collecting paychecks:** an envelope with a paper check for each paycheck. Sign the back with your own drawn signature (saved per character), then deposit
+  or cash it, one by one or all at once. `Config.paychecks.sign = false` turns signing off.
+- **Your choice:** players pick direct deposit or collect at the bank for themselves (`Config.paychecks.playerChoice`), and get told when a paycheck is waiting.
+- Paychecks say what they're for ("Operational payroll", `Config.paychecks.memo` and `memos` per job).
 - **Ordering a card:** four designs to pick from, a card you can tilt and flip, a daily ATM limit, and you hold a button to
   burn the card in. Designs are looks only and their prices are in `Config.cards.designs`.
 - **First card:** put cash in while you set it up (`openingDeposit`), then an animated welcome with your bank name.

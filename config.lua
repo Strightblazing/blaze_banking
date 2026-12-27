@@ -111,11 +111,16 @@ Config = {
     --   'deposit' : automatic paychecks go straight into the bank
     --   'collect' : they wait at any bank branch until the player collects them, as cash or into checking
     -- Only automatic paychecks: payroll runs and bonuses always go to the bank. Waiting paychecks never expire.
+    -- With playerChoice, a player can pick for themselves in the app (Pay stubs page); their pick wins over the job's.
     ---------------------------------------------------------------------------
     paychecks = {
         collect = true,       -- false: the option is hidden and every paycheck is deposited
         default = 'deposit',  -- for jobs whose boss hasn't picked yet
         jobs = {},            -- per-job default until a boss picks, e.g. { police = 'collect' }
+        playerChoice = true,  -- players can choose direct deposit or collecting for themselves
+        sign = true,          -- players sign the back of a check before they collect it (false: no signing)
+        memo = 'Operational payroll', -- what a paycheck is for, on the check and in the history
+        memos = {},           -- another text for a job, e.g. { police = 'Patrol and public safety' }
     },
 
     ---------------------------------------------------------------------------
@@ -175,15 +180,19 @@ Config = {
         maxDueDays = 14,
         remindCooldown = 10,     -- minutes between reminders for the same bill
         businessView = 'boss',   -- who sees and manages a business's bills: 'boss' or 'all' (anyone on the job)
-        -- Price lists in the /bill menu, per job (and 'personal' for bills as yourself). Prices can be changed on the bill.
+        priceEditor = true,      -- bosses change their job's price list in game (/bill > Price list)
+        -- Starting price lists in the /bill menu, per job (and 'personal' for bills as yourself). Prices can be changed on the bill.
+        -- group is optional: with two or more groups the menu shows them first. A list a boss changed in game replaces the one here.
         presets = {
             ambulance = {
-                { label = 'Check-up', price = 150 }, { label = 'Treatment', price = 350 }, { label = 'Ambulance transport', price = 500 },
-                { label = 'Surgery', price = 1500 }, { label = 'Medical report', price = 120 },
+                { label = 'Check-up', price = 150, group = 'Treatment' }, { label = 'Treatment', price = 350, group = 'Treatment' },
+                { label = 'Surgery', price = 1500, group = 'Treatment' }, { label = 'Ambulance transport', price = 500, group = 'Transport' },
+                { label = 'Medical report', price = 120, group = 'Paperwork' },
             },
             police = {
-                { label = 'Speeding', price = 250 }, { label = 'Reckless driving', price = 500 }, { label = 'Illegal parking', price = 100 },
-                { label = 'Impound fee', price = 750 }, { label = 'Disturbing the peace', price = 300 },
+                { label = 'Speeding', price = 250, group = 'Traffic' }, { label = 'Reckless driving', price = 500, group = 'Traffic' },
+                { label = 'Illegal parking', price = 100, group = 'Traffic' }, { label = 'Impound fee', price = 750, group = 'Traffic' },
+                { label = 'Disturbing the peace', price = 300, group = 'Public order' },
             },
             mechanic = {
                 { label = 'Repair', price = 600 }, { label = 'Bodywork', price = 400 }, { label = 'Tow', price = 250 },

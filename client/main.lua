@@ -141,14 +141,14 @@ RegisterNetEvent('blaze_banking:client:payStub', function(s)
     local title = ({ paycheck = 'Paycheck', payroll = 'Payroll', bonus = 'Bonus' })[s.kind] or 'Pay'
     if s.held then
         lib.notify({ title = ('%s · %s'):format(title, s.job or Config.bankName), type = 'inform', duration = 7000,
-            description = ('$%s is waiting for you at the bank. Collect it at any branch.'):format(lib.math.groupdigits(s.net)) })
+            description = ('You\'ve received your paycheck: $%s. Go to a bank to collect it.'):format(lib.math.groupdigits(s.net)) })
         return
     end
     local tail = s.noStub and '' or ' Pay stub in the bank app.'
     lib.notify({
         title = ('%s · %s'):format(title, s.job or Config.bankName),
-        description = s.tax > 0 and ('$%s paid in ($%s gross, $%s tax).%s'):format(lib.math.groupdigits(s.net), lib.math.groupdigits(s.gross), lib.math.groupdigits(s.tax), tail)
-            or ('$%s paid in.%s'):format(lib.math.groupdigits(s.net), tail),
+        description = s.tax > 0 and ('$%s was deposited into your account ($%s gross, $%s tax).%s'):format(lib.math.groupdigits(s.net), lib.math.groupdigits(s.gross), lib.math.groupdigits(s.tax), tail)
+            or ('$%s was deposited into your account.%s'):format(lib.math.groupdigits(s.net), tail),
         type = 'success', duration = 7000,
     })
 end)

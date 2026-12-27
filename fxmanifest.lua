@@ -33,6 +33,7 @@ server_scripts {
     'server/society.lua',  -- boss screen, payroll, bonuses, city view
     'server/extras.lua',   -- savings, repeating transfers
     'server/collect.lua',  -- collect paychecks at the bank (per job)
+    'server/prices.lua',   -- price lists for /bill (bosses change theirs in game)
     'server/bills.lua',    -- our own bills (/bill, /bills) + bs_billing
     'server/locations.lua', -- ATMs and branches placed with /bankcreator
     'server/wallet.lua',   -- wallet item (Config.wallet)
@@ -56,6 +57,7 @@ files {
     'web/mark.png',
     'web/app.js',
     'web/cards.js',
+    'web/paychecks.js',
     'web/faces.js',
     'web/atm.js',
     'locales/*.json',

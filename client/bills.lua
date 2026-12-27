@@ -194,12 +194,103 @@ local function addLine(draft, label, price)
     builder(draft)
 end
 
-local function pickPreset(draft)
-    local options = {}
-    for _, p in ipairs(draft.as.presets or {}) do
-        options[#options + 1] = { title = p.label, description = money(p.price), icon = 'tag', onSelect = function() addLine(draft, p.label, p.price) end }
+--- Items in the order of the list, sorted into their groups: { { name, items = { { label, price, i } } } }
+local function grouped(list)
+    local out, at = {}, {}
+    for i, p in ipairs(list or {}) do
+        local g = p.group or 'Other'
+        if not at[g] then at[g] = #out + 1 out[#out + 1] = { name = g, items = {} } end
+        local items = out[at[g]].items
+        items[#items + 1] = { label = p.label, price = p.price, i = i }
     end
-    lib.registerContext({ id = 'bb_bill_presets', title = draft.as.label .. ' · price list', menu = 'bb_bill_build', options = options })
+    return out
+end
+
+local function draftTotal(draft)
+    local total = 0
+    for _, l in ipairs(draft.items) do total = total + l.qty * l.price end
+    return total
+end
+
+local function presetLine(draft, label)
+    for _, l in ipairs(draft.items) do if l.preset == label then return l end end
+end
+
+--- One tap adds one. The menu stays open so several items can be picked in a row.
+local function tapPreset(draft, p, again)
+    local l = presetLine(draft, p.label)
+    if l then
+        if l.qty < 99 then l.qty = l.qty + 1 end
+    elseif #draft.items >= draft.maxLines then
+        notify(('At most %d lines on a bill.'):format(draft.maxLines), 'error')
+    else
+        draft.items[#draft.items + 1] = { label = p.label, qty = 1, price = p.price, preset = p.label }
+    end
+    again()
+end
+
+local function presetOptions(draft, items, again)
+    local options = {}
+    for _, p in ipairs(items) do
+        local l = presetLine(draft, p.label)
+        options[#options + 1] = { title = l and ('%s  ×%d'):format(p.label, l.qty) or p.label, description = money(p.price), icon = l and 'circle-check' or 'plus',
+            iconColor = l and '#30A46C' or nil, onSelect = function() tapPreset(draft, p, again) end }
+    end
+    return options
+end
+
+local function doneOption(draft)
+    return { title = #draft.items > 0 and ('Go to the bill · %s'):format(money(draftTotal(draft))) or 'Go to the bill', icon = 'file-invoice-dollar', iconColor = '#30A46C', arrow = true,
+        onSelect = function() builder(draft) end }
+end
+
+local pickPreset -- forward
+
+local function pickGroup(draft, name)
+    local group
+    for _, g in ipairs(grouped(draft.as.presets)) do if g.name == name then group = g end end
+    if not group then return pickPreset(draft) end
+    local options = presetOptions(draft, group.items, function() pickGroup(draft, name) end)
+    table.insert(options, 1, doneOption(draft))
+    lib.registerContext({ id = 'bb_bill_group', title = name, menu = 'bb_bill_presets', onBack = function() pickPreset(draft) end, options = options })
+    lib.showContext('bb_bill_group')
+end
+
+local function searchPresets(draft, q)
+    if not q then
+        local v = lib.inputDialog('Search the price list', { { type = 'input', label = 'Item', required = true } })
+        if not v then return pickPreset(draft) end
+        q = v[1]
+    end
+    local found = {}
+    for _, p in ipairs(draft.as.presets) do if p.label:lower():find(q:lower(), 1, true) then found[#found + 1] = p end end
+    if #found == 0 then notify(('Nothing called "%s" on the list.'):format(q), 'error') return pickPreset(draft) end
+    local options = presetOptions(draft, found, function() searchPresets(draft, q) end)
+    table.insert(options, 1, doneOption(draft))
+    lib.registerContext({ id = 'bb_bill_group', title = 'Search · ' .. q, menu = 'bb_bill_presets', onBack = function() pickPreset(draft) end, options = options })
+    lib.showContext('bb_bill_group')
+end
+
+pickPreset = function(draft)
+    local list, groups = draft.as.presets or {}, grouped(draft.as.presets)
+    local options = { doneOption(draft) }
+    if #list > 10 then options[#options + 1] = { title = 'Search', icon = 'magnifying-glass', onSelect = function() searchPresets(draft) end } end
+    if #groups > 1 then
+        for _, g in ipairs(groups) do
+            local n, names = 0, {}
+            for i, p in ipairs(g.items) do
+                local l = presetLine(draft, p.label)
+                if l then n = n + l.qty end
+                if i <= 3 then names[i] = p.label end
+            end
+            options[#options + 1] = { title = n > 0 and ('%s  ×%d'):format(g.name, n) or g.name, description = table.concat(names, ', ') .. (#g.items > 3 and ', ...' or ''),
+                icon = 'folder', iconColor = n > 0 and '#30A46C' or nil, arrow = true, onSelect = function() pickGroup(draft, g.name) end }
+        end
+    else
+        for _, o in ipairs(presetOptions(draft, list, function() pickPreset(draft) end)) do options[#options + 1] = o end
+    end
+    options[#options + 1] = { title = 'Something not on the list', icon = 'pen', onSelect = function() addLine(draft) end }
+    lib.registerContext({ id = 'bb_bill_presets', title = draft.as.label .. ' · tap to add', menu = 'bb_bill_build', onBack = function() builder(draft) end, options = options })
     lib.showContext('bb_bill_presets')
 end
 
@@ -217,8 +308,7 @@ local function send(draft, total)
 end
 
 builder = function(draft)
-    local total = 0
-    for _, l in ipairs(draft.items) do total = total + l.qty * l.price end
+    local total = draftTotal(draft)
     local options = {
         { title = ('Total %s'):format(money(total)), description = ('%s · %d of %d lines'):format(draft.target.label, #draft.items, draft.maxLines),
             icon = 'file-invoice-dollar', iconColor = total > draft.max and '#E5484D' or nil, readOnly = true },
@@ -228,7 +318,7 @@ builder = function(draft)
             icon = 'receipt', arrow = true, onSelect = function() lineMenu(draft, i) end }
     end
     if draft.as.presets and #draft.as.presets > 0 then
-        options[#options + 1] = { title = 'Add from the price list', description = draft.as.label, icon = 'list', arrow = true, onSelect = function() pickPreset(draft) end }
+        options[#options + 1] = { title = 'Add from the price list', description = 'Tap items to add them', icon = 'list', arrow = true, onSelect = function() pickPreset(draft) end }
     end
     options[#options + 1] = { title = 'Add a custom line', icon = 'plus', onSelect = function() addLine(draft) end }
     options[#options + 1] = { title = 'Note', description = draft.note or 'Optional, shown on the bill', icon = 'note-sticky', onSelect = function()
@@ -262,11 +352,109 @@ local function sendBill()
     local options = {}
     for _, t in ipairs(o.targets) do
         options[#options + 1] = { title = t.label, description = ('ID %d · %.1f m away'):format(t.id, t.dist), icon = 'user', arrow = true, onSelect = function()
-            builder({ target = t, as = o.as[1], asList = o.as, items = {}, note = nil, due = o.dueDays, maxDue = o.maxDueDays, max = o.max, maxLines = o.maxLines })
+            local draft = { target = t, as = o.as[1], asList = o.as, items = {}, note = nil, due = o.dueDays, maxDue = o.maxDueDays, max = o.max, maxLines = o.maxLines }
+            if #(draft.as.presets or {}) > 0 then pickPreset(draft) else builder(draft) end -- straight to the price list
         end }
     end
     lib.registerContext({ id = 'bb_bill_who', title = 'Who are you billing?', menu = 'bb_bill_main', options = options })
     lib.showContext('bb_bill_who')
+end
+
+---------------------------------------------------------------------------
+-- Price list (bosses): every change is saved right away
+---------------------------------------------------------------------------
+local priceMenu, priceGroup -- forward
+
+local function savePrices(d, list)
+    local ok, msg = lib.callback.await('blaze_banking:server:savePrices', false, d.job, list)
+    notify(msg or 'Could not save the price list.', ok and 'success' or 'error')
+    return ok
+end
+
+--- A copy of the list, so a change the server refuses leaves the old one in place
+local function copyList(list)
+    local out = {}
+    for i, p in ipairs(list) do out[i] = { label = p.label, price = p.price, group = p.group } end
+    return out
+end
+
+--- Add (i = nil) or change an item
+local function priceForm(d, i, group)
+    local p = i and d.list[i] or { group = group }
+    local names = {}
+    for _, g in ipairs(grouped(d.list)) do names[#names + 1] = { value = g.name, label = g.name } end
+    local rows = {
+        { type = 'input', label = 'Name', default = p.label, required = true, min = 2, max = 48, placeholder = 'Engine repair, treatment, ...' },
+        { type = 'number', label = 'Price', default = p.price, min = 0, max = d.max, required = true, icon = 'dollar-sign' },
+        { type = 'input', label = 'New group (optional)', max = 24, placeholder = 'Leave empty to use the one below' },
+    }
+    if #names > 0 then rows[4] = { type = 'select', label = 'Group', options = names, default = p.group or (i and 'Other') or names[1].value } end
+    local v = lib.inputDialog(i and p.label or 'Add an item', rows)
+    if not v then return i and priceGroup(d, p.group or 'Other') or priceMenu(d.job) end
+    local new = v[3] and v[3]:gsub('^%s+', ''):gsub('%s+$', '') or ''
+    local g = new ~= '' and new or v[4]
+    if g == 'Other' then g = nil end
+    local list = copyList(d.list)
+    list[i or #list + 1] = { label = v[1], price = math.floor(v[2]), group = g }
+    if savePrices(d, list) then d.list = list end
+    priceGroup(d, g or 'Other')
+end
+
+local function priceItem(d, i)
+    local p = d.list[i]
+    local back = p.group or 'Other'
+    lib.registerContext({ id = 'bb_price_item', title = p.label, menu = 'bb_price_group', onBack = function() priceGroup(d, back) end, options = {
+        { title = 'Change name, price or group', description = money(p.price), icon = 'pen', onSelect = function() priceForm(d, i) end },
+        { title = 'Remove from the list', icon = 'trash', iconColor = '#E5484D', onSelect = function()
+            local list = copyList(d.list)
+            table.remove(list, i)
+            if savePrices(d, list) then d.list = list end
+            priceGroup(d, back)
+        end },
+    } })
+    lib.showContext('bb_price_item')
+end
+
+priceGroup = function(d, name)
+    local group
+    for _, g in ipairs(grouped(d.list)) do if g.name == name then group = g end end
+    if not group then return priceMenu(d.job) end
+    local options = {}
+    for _, p in ipairs(group.items) do
+        options[#options + 1] = { title = p.label, description = money(p.price), icon = 'tag', arrow = true, onSelect = function() priceItem(d, p.i) end }
+    end
+    options[#options + 1] = { title = 'Add an item', icon = 'plus', iconColor = '#30A46C', onSelect = function() priceForm(d, nil, name) end }
+    options[#options + 1] = { title = 'Rename this group', icon = 'pen', onSelect = function()
+        local v = lib.inputDialog('Rename ' .. name, { { type = 'input', label = 'Name', default = name, required = true, min = 2, max = 24 } })
+        if not v then return priceGroup(d, name) end
+        local list = copyList(d.list)
+        for _, p in ipairs(list) do if (p.group or 'Other') == name then p.group = v[1] ~= 'Other' and v[1] or nil end end
+        if savePrices(d, list) then d.list = list name = v[1] end
+        priceGroup(d, name)
+    end }
+    lib.registerContext({ id = 'bb_price_group', title = name, menu = 'bb_price_main', onBack = function() priceMenu(d.job) end, options = options })
+    lib.showContext('bb_price_group')
+end
+
+priceMenu = function(job)
+    local d = lib.callback.await('blaze_banking:server:priceList', false, job)
+    if not d then return notify('Only a boss can change the price list.', 'error') end
+    local options = {}
+    for _, g in ipairs(grouped(d.list)) do
+        options[#options + 1] = { title = g.name, description = ('%d item%s'):format(#g.items, #g.items == 1 and '' or 's'), icon = 'folder', arrow = true, onSelect = function() priceGroup(d, g.name) end }
+    end
+    options[#options + 1] = { title = 'Add an item', description = ('%d of %d'):format(#d.list, d.maxItems), icon = 'plus', iconColor = '#30A46C', disabled = #d.list >= d.maxItems,
+        onSelect = function() priceForm(d) end }
+    if d.custom then
+        options[#options + 1] = { title = 'Go back to the starting list', description = 'Throws away your changes', icon = 'rotate-left', onSelect = function()
+            local yes = lib.alertDialog({ header = 'Go back to the starting list?', content = 'Every item and price you changed is lost.', centered = true, cancel = true,
+                labels = { confirm = 'Go back to it', cancel = 'Keep mine' } })
+            if yes == 'confirm' then savePrices(d, nil) end
+            priceMenu(job)
+        end }
+    end
+    lib.registerContext({ id = 'bb_price_main', title = d.label .. ' · price list', menu = 'bb_bill_main', options = options })
+    lib.showContext('bb_price_main')
 end
 
 ---------------------------------------------------------------------------
@@ -290,6 +478,10 @@ mainMenu = function()
         options[#options + 1] = { title = biz.label .. ' · bills', description = ('%s open%s · %s paid this week'):format(money(biz.openTotal),
             biz.overdueCount > 0 and (', %d overdue'):format(biz.overdueCount) or '', money(biz.paidWeek)), icon = 'building', arrow = true,
             onSelect = function() businessMenu(biz, 'bb_bill_main') end }
+    end
+    for _, j in ipairs(m.priceJobs or {}) do
+        options[#options + 1] = { title = j.label .. ' · price list', description = 'What your staff can tap when they send a bill', icon = 'tags', arrow = true,
+            onSelect = function() priceMenu(j.job) end }
     end
     lib.registerContext({ id = 'bb_bill_main', title = 'Billing', options = options })
     lib.showContext('bb_bill_main')

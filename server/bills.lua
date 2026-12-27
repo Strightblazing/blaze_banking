@@ -387,12 +387,12 @@ lib.callback.register('blaze_banking:server:billOptions', function(src)
         end
     end
     table.sort(targets, function(a, b) return a.dist < b.dist end)
-    local as, presets = {}, BL.presets or {}
+    local as = {}
     local job = GetJobInfo(P)
     local jobOk = job and job.name and Bank.accounts[job.name] and (not BL.jobs or BL.jobs[job.name])
         and (not BL.requireDuty or job.onduty)
-    if jobOk then as[#as + 1] = { value = job.name, label = Bank.accountName(job.name), presets = presets[job.name] or {} } end
-    if BL.personal ~= false then as[#as + 1] = { value = 'me', label = 'Me (' .. GetCharacterName(P) .. ')', presets = presets.personal or {} } end
+    if jobOk then as[#as + 1] = { value = job.name, label = Bank.accountName(job.name), presets = Prices.get(job.name) } end
+    if BL.personal ~= false then as[#as + 1] = { value = 'me', label = 'Me (' .. GetCharacterName(P) .. ')', presets = Prices.get('personal') } end
     if #as == 0 then
         if job and job.name and Bank.accounts[job.name] and BL.requireDuty and not job.onduty then return false, 'Go on duty to bill for your job.' end
         return false, 'You can\'t send bills.'
@@ -438,7 +438,7 @@ lib.callback.register('blaze_banking:server:billMenu', function(src)
     if not cid or not ownOn() then return false end
     local business = {}
     for _, job in ipairs(businessJobs(src)) do business[#business + 1] = Bills.business(job, 40) end
-    return { open = Bills.openFor(cid), sent = Bills.sentBy(cid, 30), business = business }
+    return { open = Bills.openFor(cid), sent = Bills.sentBy(cid, 30), business = business, priceJobs = Prices.jobsFor(src) }
 end)
 
 lib.callback.register('blaze_banking:server:myBills', function(src)
