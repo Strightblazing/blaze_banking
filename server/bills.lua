@@ -183,7 +183,7 @@ function Bills.payOwn(src, id)
     if tax > 0 then Econ.collect('business', b.amount, tax, b.account) end
     if Bank.accounts[b.account] and Bank.societyLog then Bank.societyLog(b.account, cid, payerName, 'bill', b.amount, ('Bill #%d · %s'):format(b.id, b.reason or '')) end
     local issuer = b.issuer and GetPlayerObjectFromID(b.issuer)
-    if issuer then Notify(GetSource(issuer), { description = ('%s paid bill #%d (%s).'):format(payerName, b.id, money(b.amount)), type = 'success' }) end
+    if issuer then Notify(GetSource(issuer), { kind = 'bills', description = ('%s paid bill #%d (%s).'):format(payerName, b.id, money(b.amount)), type = 'success' }) end
     Logs.log('bill', src, ('Bill #%d paid: %s'):format(b.id, money(b.amount)), { { 'Paid to', label }, { 'For', b.reason } })
     TriggerEvent('blaze_banking:server:billPaid', { id = b.id, payer = cid, account = b.account, amount = b.amount, ref = b.ref })
     return true, ('Paid %s to %s.'):format(money(b.amount), label)
@@ -228,7 +228,7 @@ function Bills.cancel(src, id)
     if not canManage(src, cid, b) then return false, 'Only who sent it, or a boss, can cancel it.' end
     MySQL.update.await('UPDATE blaze_bank_bills SET status = ?, paid_at = ?, closed_by = ? WHERE id = ? AND status = ?', { 'cancelled', os.time(), P and GetCharacterName(P), b.id, 'open' })
     local payer = GetPlayerObjectFromID(b.payer)
-    if payer then Notify(GetSource(payer), { description = ('Bill #%d from %s was cancelled.'):format(b.id, b.account_label or 'a business'), type = 'inform' }) end
+    if payer then Notify(GetSource(payer), { kind = 'bills', description = ('Bill #%d from %s was cancelled.'):format(b.id, b.account_label or 'a business'), type = 'inform' }) end
     Logs.log('bill', src, ('Bill #%d cancelled: %s'):format(b.id, money(b.amount)), { { 'Was for', b.payer_name }, { 'Reason', b.reason } })
     return true, 'Bill cancelled.'
 end

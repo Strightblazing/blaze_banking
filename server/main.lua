@@ -317,6 +317,8 @@ handleTransaction = function(account, title, amount, message, issuer, receiver, 
         MySQL.prepare('INSERT INTO player_transactions (id, transactions) VALUES (?, ?) ON DUPLICATE KEY UPDATE transactions = ?', { account, transactions, transactions })
     end
     explain(account, amount, transType)
+    local told, err = pcall(Alerts.transaction, account, transaction, Bank.actor()) -- a message must never break a payment
+    if not told then print(('^3[blaze_banking]^7 notification failed: %s'):format(err)) end
     TriggerEvent('blaze_banking:server:transaction', account, transaction)
     return transaction
 end

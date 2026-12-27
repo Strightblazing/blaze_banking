@@ -7,7 +7,7 @@ ox_lib 'locale'
 name 'blaze_banking'
 author 'Blaze Scriptworks (fork of Renewed-Banking by uShifty)'
 description 'Blaze Banking: Renewed-Banking with a new app, cards and department cards, pay stubs, payroll, savings, bills and a city view'
-version '1.5.0'
+version '1.5.1'
 license 'CC-BY-NC-SA-4.0'
 repository 'Strightblazing/blaze_banking'
 
@@ -25,6 +25,7 @@ shared_scripts {
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/framework.lua',
+    'server/notify.lua',   -- tells players when their money moves
     'server/logs.lua',     -- ox_lib logger, Discord and console
     'server/settings.lua', -- settings changed in game (/bankadmin)
     'server/main.lua',     -- accounts, transactions, Renewed-Banking exports
@@ -49,6 +50,7 @@ server_scripts {
 
 client_scripts {
     'client/framework.lua',
+    'client/notify.lua',   -- the bank's own notifications, or ox_lib when it's closed
     'client/portraits.lua', -- faces on the banknotes
     'client/main.lua',
     'client/governor.lua', -- Governor's Office and its request pad
@@ -70,6 +72,7 @@ files {
     'web/faces.js',
     'web/atm.js',
     'web/governor.js',
+    'web/notes.js',
     'locales/*.json',
 }
 

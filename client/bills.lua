@@ -7,7 +7,7 @@
 local BL = Config.bills or {}
 
 local function money(n) return '$' .. lib.math.groupdigits(math.floor(n or 0)) end
-local function notify(msg, kind) lib.notify({ title = 'Bills', description = msg, type = kind or 'inform' }) end
+local function notify(msg, kind) BankNotify({ title = 'Bills', description = msg, type = kind or 'inform' }) end
 local function cap(s) return s and (s:sub(1, 1):upper() .. s:sub(2)) or '' end
 
 local mainMenu -- forward
@@ -499,15 +499,15 @@ exports('OpenBills', function() toPay() end)
 
 -- a new bill: offer to pay it now
 RegisterNetEvent('blaze_banking:client:billIn', function(b)
-    lib.notify({ title = 'New bill', description = ('%s from %s: %s'):format(money(b.amount), b.from, b.reason or ''), type = 'inform', duration = 8000 })
-    pay(b)
+    BankNotify({ kind = 'bills', title = 'New bill', description = ('%s from %s: %s'):format(money(b.amount), b.from, b.reason or ''), type = 'inform', duration = 8000 })
+    if not BankIsOpen() then pay(b) end -- in the bank it's on the Bills page
 end)
 
 -- a reminder from whoever sent it
 RegisterNetEvent('blaze_banking:client:billReminder', function(b)
-    lib.notify({ title = 'Bill reminder', description = ('%s from %s is still unpaid%s.'):format(money(b.amount), b.from, dueLine(b) and (' (' .. dueLine(b):lower() .. ')') or ''),
+    BankNotify({ kind = 'bills', title = 'Bill reminder', description = ('%s from %s is still unpaid%s.'):format(money(b.amount), b.from, dueLine(b) and (' (' .. dueLine(b):lower() .. ')') or ''),
         type = 'warning', duration = 9000 })
-    pay(b)
+    if not BankIsOpen() then pay(b) end -- in the bank it's on the Bills page
 end)
 
 CreateThread(function()

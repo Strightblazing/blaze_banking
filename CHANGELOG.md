@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.1 (not released yet)
+
+### Notifications for everything
+- **Bank open:** messages show in the bank itself, with a new look. **Bank closed:** they're ox_lib notifications. Never both.
+- **New ones:** money received, card payments (with what's left on a department card), taxes and fees, savings interest, what others do in a
+  shared account, cards frozen, changed or cancelled, frozen accounts, and money moved by other scripts.
+- **Move and resize:** drag the bank's notifications anywhere and scroll to change their size, with `/banknotify` or **Move notifications** in the bank.
+  Every player keeps their own place.
+- **On or off:** each kind has a switch in `/bankadmin` > Settings > Notifications, with a smallest amount and where ox_lib shows them (`Config.notify`).
+
 ## 1.5.0 · Major update (2026-12-26)
 
 A new look, a real ATM, paper paychecks, a Governor's Office with taxes, and the whole bank set up in game.

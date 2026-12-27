@@ -106,6 +106,8 @@ function Gov.addTax(src, base, kind, account, note)
     if not from then return 0 end
     if from == 'bank' then
         Bank.transaction(GetIdentifier(P), (KIND[kind] or { name = 'Tax' }).name, tax, note and Bank.clean(note) or 'Tax', GetCharacterName(P), G.cityLabel or 'State treasury', 'withdraw', nil, 'fee')
+    else
+        Notify(src, { kind = 'taxes', type = 'inform', description = ('%s · %s, in cash'):format(money(tax), (KIND[kind] or { name = 'Tax' }).name) })
     end
     Econ.collect(kind, base, tax, note)
     return tax
@@ -137,7 +139,7 @@ CreateThread(function()
         SetTimeout(0, function()
             if exports.ox_inventory:RemoveItem(src, 'money', tax) then
                 Econ.collect('sales', total, tax, item)
-                Notify(src, { description = ('%s + %s sales tax'):format(money(total), money(tax)), type = 'inform' })
+                Notify(src, { kind = 'taxes', description = ('%s + %s sales tax'):format(money(total), money(tax)), type = 'inform' })
             end
         end)
         return true

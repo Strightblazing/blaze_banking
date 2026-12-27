@@ -1,7 +1,7 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
 -- Governor's Office on the client: the office screen, the request pad placed with /bankadmin, the approval form item and
 -- announcements. Rights are checked on the server (server/governor.lua).
-local function say(msg, kind) lib.notify({ title = 'Governor\'s Office', description = msg, type = kind or 'error' }) end
+local function say(msg, kind) BankNotify({ title = 'Governor\'s Office', description = msg, type = kind or 'error' }) end
 
 --- Returns false when the office is off or this player doesn't work there
 function OpenOffice()
@@ -39,7 +39,7 @@ exports('useApproval', function(_, slot)
 end)
 
 RegisterNetEvent('blaze_banking:client:cityNews', function(d)
-    lib.notify({ id = 'blaze_banking_news', title = d.title, description = d.text, position = 'top', duration = 12000, icon = 'landmark', iconColor = '#C9A24B', type = 'inform' })
+    BankNotify({ id = 'blaze_banking_news', title = d.title, description = d.text, position = 'top', duration = 12000, icon = 'landmark', iconColor = '#C9A24B', type = 'inform' })
     PlaySoundFrontend(-1, 'Event_Message_Purple', 'GTAO_FM_Events_Soundset', false)
 end)
 

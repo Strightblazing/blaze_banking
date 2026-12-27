@@ -116,7 +116,7 @@ local function tick()
             MySQL.update('UPDATE blaze_bank_recurring SET next_run = ?, fails = ?, paused = ? WHERE id = ?', { nextRun, fails, fails >= 3 and 1 or 0, r.id })
             local P = GetPlayerObjectFromID(r.citizenid)
             if P then
-                Notify(GetSource(P), { description = ('Repeating transfer to %s failed: %s%s'):format(r.target_label or r.target, why, fails >= 3 and ' It is paused.' or ''), type = 'error' })
+                Notify(GetSource(P), { kind = 'transfers', description = ('Repeating transfer to %s failed: %s%s'):format(r.target_label or r.target, why, fails >= 3 and ' It is paused.' or ''), type = 'error' })
             end
         end
     end

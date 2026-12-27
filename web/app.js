@@ -4,7 +4,6 @@ const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName(
 const IN_GAME = typeof GetParentResourceName === 'function';
 const root = document.getElementById('root');
 const modalEl = document.getElementById('modal');
-const toastEl = document.getElementById('toast');
 
 const S = {
   view: null, data: null, tab: 'overview', filter: 'all', q: '', acctFilter: 'all', stub: 0, card: 0, acct: null,
@@ -67,14 +66,7 @@ async function post(name, body) {
   } catch { return null; }
 }
 
-let toastT;
-function toast(msg, ok = true) {
-  if (!msg) return;
-  toastEl.textContent = msg;
-  toastEl.className = 'toast' + (ok ? '' : ' bad');
-  clearTimeout(toastT);
-  toastT = setTimeout(() => toastEl.classList.add('hidden'), 4200);
-}
+function toast(msg, ok = true) { if (msg) note({ description: msg, type: ok ? 'success' : 'error' }); }
 
 /* run an app action, refresh data */
 async function act(name, data) {
@@ -180,7 +172,7 @@ function draw() {
 
 function sidebarShell(sub, items, foot = '') {
   return `<aside class="side"><div class="brand"><div class="logo"><span style="color:var(--emberInk)">${Brand.mark(24)}</span></div><div><b class="num">${esc(D().bankName || Brand.name)}</b><small>${esc(String(sub || '').replace((D().bankName || Brand.name) + ' · ', ''))}</small></div></div>
-    <nav class="navs" aria-label="Sections">${items}</nav>${foot}<img class="maker" src="mark.png" alt=""></aside>`;
+    <nav class="navs" aria-label="Sections">${items}</nav>${foot}<div class="side-e"><button class="linkb" data-a="noteEdit">Move notifications</button><img class="maker" src="mark.png" alt=""></div></aside>`;
 }
 const navBtn = (id, label, icon, on, badge, attr = 'tab') => `<button class="nav${on ? ' on' : ''}" data-a="${attr}" data-v="${id}">${ico(icon)}<span>${esc(label)}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
 
@@ -836,6 +828,7 @@ function rerenderKeepFocus(id) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (Notes.escape(e)) return;
   if (!S.view) return;
   if (e.key === 'Escape') { if (Paychecks.escape() || Office.escape()) return; if (modalEl.innerHTML) modalEl.innerHTML = ''; else close(); return; }
   if (S.view === 'atmCards' || S.view === 'atm') Atm.key(e);
@@ -843,6 +836,7 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('message', (e) => {
   const m = e.data || {};
+  if (Notes.message(m)) return;
   Brand.set(m.brand);
   if (m.action === 'portrait') return; // atm.js
   if (m.action === 'locale') { S.currency = (m.data && m.data.currency) || 'USD'; return; }
@@ -865,7 +859,7 @@ window.addEventListener('message', (e) => {
 const Mock = {
   post(name, body) {
     const now = Math.floor(Date.now() / 1000), h = 3600, d = 86400;
-    if (name === 'close') return { ok: true };
+    if (name === 'close' || name === 'notePlace') return { ok: true };
     const gov = Mock.gov.post(name, body); // governor.js
     if (gov !== undefined) return gov;
     if (name === 'city') return { cityLabel: 'City of Los Santos', cityBalance: 1284500, cityIn: 96210, cityOut: 74000, economyOn: true, rates: { income: 7, sales: 6, transfer: 1, business: 10 },

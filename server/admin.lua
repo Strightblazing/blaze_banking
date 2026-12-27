@@ -185,6 +185,8 @@ admin('adminFreeze', function(src, account, freeze)
         MySQL.query.await("INSERT INTO player_transactions (id, isFrozen, transactions) VALUES (?, ?, '[]') ON DUPLICATE KEY UPDATE isFrozen = VALUES(isFrozen)", { account, freeze and 1 or 0 })
     end
     local label = acc and acc.name or GetNameByCid(account)
+    Alerts.cid(acc and acc.creator or not acc and account or nil, src, { kind = 'other', type = freeze and 'warning' or 'success', duration = 9000,
+        description = freeze and ('The bank froze %s. You can\'t take money out for now.'):format(acc and acc.name or 'your account') or ('%s works again.'):format(acc and acc.name or 'Your account') })
     Settings.log(src, ('%s the account of %s'):format(freeze and 'Froze' or 'Unfroze', label))
     return true, freeze and ('%s is frozen. Nobody can take money out at the bank.'):format(label) or ('%s works again.'):format(label)
 end)
@@ -200,6 +202,8 @@ admin('adminCard', function(src, id, what)
     elseif what == 'cancel' then done = 'Cancelled' Cards.cancel(id, 'Cancelled by the bank')
     else return false, 'Unknown action.' end
     if what ~= 'cancel' then Cards.save(r) end
+    Alerts.cid(r.holder, src, { kind = 'cards', type = (what == 'freeze' or what == 'cancel') and 'warning' or 'success',
+        description = ('Your card ·· %s was %s by the bank.'):format(id:sub(-4), done:lower():gsub('^froze$', 'frozen'):gsub('^unfroze$', 'unfrozen')) })
     Settings.log(src, ('%s card %s of %s'):format(done, id, r.holder_name or '?'))
     return true, ('%s card %s.'):format(done, id)
 end)

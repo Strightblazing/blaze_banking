@@ -227,7 +227,7 @@ SA.issueCard = function(src, job, d)
         expiresDays = tonumber(d.expiresDays) or 0 })
     if not ok then return false, msg end
     Bank.societyLog(job, cid, name, 'card', 0, ('Issued card %s to %s (%s/week)'):format(r.id, member.name, money(limit)))
-    Notify(member.src, { description = ('%s gave you a %s card (%s a week).'):format(name, Bank.accountName(job), money(limit)), type = 'success' })
+    Notify(member.src, { kind = 'cards', description = ('%s gave you a %s card (%s a week).'):format(name, Bank.accountName(job), money(limit)), type = 'success' })
     return true, msg or ('Card %s issued to %s.'):format(r.id, member.name), { id = r.id }
 end
 
@@ -235,6 +235,7 @@ SA.updateCard = function(src, job, d)
     local r = Cards.load(d.id)
     if not r or r.account ~= job or r.kind ~= 'dept' then return false, 'Card not found.' end
     if r.status == 'cancelled' then return false, 'This card was cancelled.' end
+    local wasFrozen, oldLimit = r.frozen == 1, r.week_limit
     if d.weekLimit then
         local limit = math.floor(tonumber(d.weekLimit) or 0)
         if limit < 1 or limit > Config.cards.deptMaxLimit then return false, ('Weekly limit: $1 to %s.'):format(money(Config.cards.deptMaxLimit)) end
@@ -252,6 +253,9 @@ SA.updateCard = function(src, job, d)
     end
     if d.unlock then r.wrong_pins = 0 end
     Cards.save(r)
+    local card = ('Your %s card '):format(Bank.accountName(job))
+    if (r.frozen == 1) ~= wasFrozen then Alerts.cid(r.holder, src, { kind = 'cards', type = r.frozen == 1 and 'warning' or 'success', description = card .. (r.frozen == 1 and 'was frozen.' or 'works again.') })
+    elseif r.week_limit ~= oldLimit then Alerts.cid(r.holder, src, { kind = 'cards', type = 'inform', description = ('%snow has a limit of %s a week.'):format(card, money(r.week_limit)) }) end
     return true, 'Card updated.'
 end
 
@@ -259,6 +263,7 @@ SA.cancelCard = function(src, job, d)
     local r = Cards.load(d.id)
     if not r or r.account ~= job or r.kind ~= 'dept' then return false, 'Card not found.' end
     Cards.cancel(r.id, 'Cancelled by boss')
+    Alerts.cid(r.holder, src, { kind = 'cards', type = 'warning', description = ('Your %s card was cancelled.'):format(Bank.accountName(job)) })
     local cid, name = cidName(src)
     Bank.societyLog(job, cid, name, 'card', 0, ('Cancelled card %s (%s)'):format(r.id, r.holder_name or '?'))
     return true, 'Card cancelled. It stops working at once.'

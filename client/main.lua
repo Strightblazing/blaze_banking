@@ -11,12 +11,14 @@ local function focus(on)
     isOpen = on
     SetNuiFocus(on, on)
     showHud(not on)
+    if on then SendNotePlace() end -- client/notify.lua
 end
 
 local function send(action, data)
     SendNUIMessage({ action = action, data = data, brand = Config.brand })
 end
 
+function BankIsOpen() return isOpen end
 BankFocus, BankSend = focus, send -- client/governor.lua
 
 --- Open the app. kind: 'bank' (branch index) or 'atm'
@@ -24,7 +26,7 @@ local function openApp(kind, index)
     if kind == 'atm' then TakePortraits() end -- client/portraits.lua
     local res = lib.callback.await('blaze_banking:server:open', false, kind, index)
     if not res then
-        return lib.notify({ title = Config.bankName, description = locale('loading_failed'), type = 'error' })
+        return BankNotify({ title = Config.bankName, description = locale('loading_failed'), type = 'error' })
     end
     focus(true)
     if res.needCard then
@@ -43,7 +45,7 @@ local function startOpen(kind, index)
             local usable = false
             for _, c in ipairs(atm.cards or {}) do if c.kind ~= 'dept' then usable = true break end end
             if not usable then
-                return lib.notify({ title = Config.bankName, description = 'You don\'t have a bank card, so you can\'t use the ATM. Get one at a bank branch.', type = 'error' })
+                return BankNotify({ title = Config.bankName, description = 'You don\'t have a bank card, so you can\'t use the ATM. Get one at a bank branch.', type = 'error' })
             end
         end
     end
@@ -53,7 +55,7 @@ local function startOpen(kind, index)
         duration = math.random(1500, 2500), position = 'bottom', useWhileDead = false, allowCuffed = false, canCancel = true,
         disable = { car = true, move = true, combat = true },
     })
-    if ok then openApp(kind, index) else lib.notify({ title = Config.bankName, description = locale('canceled'), type = 'error' }) end
+    if ok then openApp(kind, index) else BankNotify({ title = Config.bankName, description = locale('canceled'), type = 'error' }) end
     Wait(300)
     ClearPedTasks(cache.ped)
 end
@@ -118,7 +120,7 @@ end)
 local function openSociety(job, tab)
     if isOpen then return end
     local d = lib.callback.await('blaze_banking:server:society', false, job)
-    if not d then return lib.notify({ title = Config.bankName, description = 'Only bosses can open the society account.', type = 'error' }) end
+    if not d then return BankNotify({ title = Config.bankName, description = 'Only bosses can open the society account.', type = 'error' }) end
     d.openTab = tab
     focus(true)
     send('openSociety', d)
@@ -130,7 +132,7 @@ exports('OpenSociety', openSociety)
 local function openCity()
     if isOpen or OpenOffice() then return end
     local d = lib.callback.await('blaze_banking:server:city', false)
-    if not d then return lib.notify({ title = Config.bankName, description = 'Only the governor\'s and mayor\'s offices can open this.', type = 'error' }) end
+    if not d then return BankNotify({ title = Config.bankName, description = 'Only the governor\'s and mayor\'s offices can open this.', type = 'error' }) end
     focus(true)
     send('openCity', d)
 end
@@ -138,19 +140,18 @@ RegisterNetEvent('blaze_banking:client:openCity', openCity)
 exports('OpenCity', openCity)
 RegisterCommand('citybooks', openCity, false)
 
-function BankIsOpen() return isOpen end
 exports('IsOpen', BankIsOpen)
 
 RegisterNetEvent('blaze_banking:client:payStub', function(s)
     local title = ({ paycheck = 'Paycheck', payroll = 'Payroll', bonus = 'Bonus' })[s.kind] or 'Pay'
     if s.held then
-        lib.notify({ title = ('%s · %s'):format(title, s.job or Config.bankName), type = 'inform', duration = 7000,
+        BankNotify({ kind = 'paychecks', title = ('%s · %s'):format(title, s.job or Config.bankName), type = 'inform', duration = 7000,
             description = ('You\'ve received your paycheck: $%s. Go to a bank to collect it.'):format(lib.math.groupdigits(s.net)) })
         return
     end
     local tail = s.noStub and '' or ' Pay stub in the bank app.'
-    lib.notify({
-        title = ('%s · %s'):format(title, s.job or Config.bankName),
+    BankNotify({
+        kind = 'paychecks', title = ('%s · %s'):format(title, s.job or Config.bankName),
         description = s.tax > 0 and ('$%s was deposited into your account ($%s gross, $%s tax).%s'):format(lib.math.groupdigits(s.net), lib.math.groupdigits(s.gross), lib.math.groupdigits(s.tax), tail)
             or ('$%s was deposited into your account.%s'):format(lib.math.groupdigits(s.net), tail),
         type = 'success', duration = 7000,

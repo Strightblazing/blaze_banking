@@ -362,11 +362,6 @@ function GetAllMembers(job)
     return out
 end
 
-function Notify(src, settings)
-    settings.title = settings.title or Config.bankName
-    TriggerClientEvent('ox_lib:notify', src, settings)
-end
-
 function IsDead(Player)
     if Framework == 'qb' or Framework == 'qbx' then
         return Player.PlayerData.metadata.isdead

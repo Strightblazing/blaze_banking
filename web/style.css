@@ -300,8 +300,12 @@ input,select,textarea{font-family:inherit}
 .modalbg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:20}
 .modal{width:440px;max-width:92vw;padding:24px;border-radius:18px;background:#121820;border:1px solid var(--line2);display:flex;flex-direction:column;gap:14px}
 .modal h2{margin:0;font-size:18px}
-.toast{position:fixed;right:28px;bottom:28px;max-width:380px;padding:14px 18px;border-radius:14px;font-size:14px;z-index:30;background:#12291F;border:1px solid #2B5A44;color:#DFF7EC}
-.toast.bad{background:#2A1610;border-color:#5A2E1C;color:#FFE2D4}
+.notes{position:fixed;right:28px;bottom:28px;width:340px;display:flex;flex-direction:column;gap:10px;z-index:30;pointer-events:none}
+.note{position:relative;overflow:hidden;display:flex;gap:13px;align-items:flex-start;padding:14px 16px 16px;border-radius:14px;background:#151b23;border:1px solid var(--line);box-shadow:0 14px 34px #000a;font-size:13.5px;line-height:1.45;color:var(--muted);animation:note .28s cubic-bezier(.2,.9,.3,1.1) both;--c:#6FA8E8}
+.note.success{--c:#4CC98A}.note.error{--c:#F0735E}.note.warning{--c:#F0B45A}.note.bye{opacity:0;transform:translateX(24px);transition:.25s}
+.note b{display:block;font-size:14px;font-weight:600;color:var(--text)}.note>div{min-width:0;overflow-wrap:anywhere}.n-i{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--c);background:#ffffff0d}.n-i svg{width:18px;height:18px}
+.note>i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--c);transform-origin:left;animation:notebar linear both}
+@keyframes note{from{opacity:0;transform:translateX(30px)}}@keyframes notebar{to{transform:scaleX(0)}}
 .warnbox{padding:14px 16px;border-radius:12px;background:var(--emberBg);color:#FFC6A6;font-size:14px}
 
 /* overview: balance with the card, action row; the maker's mark under the menu */
@@ -426,3 +430,10 @@ input,select,textarea{font-family:inherit}
 #dk{position:fixed;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;background:#0009}
 .tb-g u{position:relative;display:block;font:24px 'Segoe Print',cursive;color:#1a2a72}
 .tx-r input:disabled{opacity:.5}
+
+/* moving and resizing the notifications (notes.js) */
+.notes.from-left .note{animation-name:notel}@keyframes notel{from{opacity:0;transform:translateX(-30px)}}.notes.from-left .bye{transform:translateX(-24px)}
+.notes.edit{z-index:42;pointer-events:auto;cursor:move;touch-action:none;user-select:none;outline:2px dashed var(--ember);outline-offset:8px;border-radius:14px}.notes.edit .note>i{animation:none}
+#ne{position:fixed;inset:0;z-index:41;background:#0009;display:flex;justify-content:center;align-items:flex-start;padding:44px 0}#ne.low{align-items:flex-end}
+.ne-b{display:flex;align-items:center;gap:26px;padding:16px 20px;border-radius:16px;background:var(--card);border:1px solid var(--line2);font-size:13px}.ne-b b{display:block;font-size:15px;margin-bottom:3px}.ne-b label{display:flex;align-items:center;gap:10px}.ne-b input{width:150px;accent-color:var(--ember)}.ne-b output{width:42px}
+.side-e{display:flex;align-items:center;justify-content:space-between}.side-e .maker{margin:0 6px 0 0;align-self:auto}.linkb{border:0;background:none;padding:6px 8px;font-size:12px;color:var(--faint);border-radius:8px}.linkb:hover{color:var(--text);background:var(--card)}

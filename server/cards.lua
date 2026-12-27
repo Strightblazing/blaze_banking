@@ -236,7 +236,7 @@ lib.callback.register('blaze_banking:server:atmPin', function(src, id, pin)
         if left <= 0 then
             Logs.log('security', src, 'A card was locked after too many wrong PINs', { { 'Card', id }, { 'Belongs to', r.holder_name } })
             local owner = GetPlayerObjectFromID(r.holder)
-            if owner then Notify(GetSource(owner), { description = ('Your card ·· %s was locked after %d wrong PINs.'):format(id:sub(-4), C.maxWrongPin), type = 'error' }) end
+            if owner then Notify(GetSource(owner), { kind = 'cards', description = ('Your card ·· %s was locked after %d wrong PINs.'):format(id:sub(-4), C.maxWrongPin), type = 'error' }) end
             return { ok = false, locked = true, msg = 'Card locked. The owner can unlock it in the bank app.' }
         end
         return { ok = false, msg = ('Wrong PIN. %d %s left.'):format(left, left == 1 and 'try' or 'tries') }
@@ -311,6 +311,8 @@ function Cards.chargeDept(src, amount, category, merchant)
                 Cards.recordSpend(id, amount, merchant, 'charge')
                 Bank.transaction(r.account, ('Dept card ·· %s'):format(id:sub(-4)), amount, ('%s · %s'):format(merchant, who), Bank.accounts[r.account].name, merchant, 'withdraw', nil, 'card')
                 Bank.societyLog(r.account, r.holder, who, 'card', amount, ('%s · card %s'):format(merchant, id))
+                local left = r.week_limit and (' · %s left this week'):format(money(math.max(0, r.week_limit - spentSince(id, weekStart())))) or ''
+                Notify(src, { kind = 'cards', type = 'inform', title = Bank.accountName(r.account), description = ('Paid %s with your department card · %s%s'):format(money(amount), merchant, left) })
                 return true, id
             end
             lastWhy = why or lastWhy

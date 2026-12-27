@@ -269,6 +269,17 @@ If a script moves money without writing its own transaction, Blaze Banking waits
 `addAccountMoney` / `removeAccountMoney` to have it shown, and the player's server id as the fourth to show who did it.
 Clicking a transaction opens its details: who did it (with their rank), the reason, from / to, the script and the time. `Config.autoHistory = false` turns this off.
 
+## Notifications
+
+Players hear about everything that happens to their money, also when another script moved it. While the bank or ATM is open the messages show
+there; with it closed they are ox_lib notifications.
+
+Players can **move and resize** the ones in the bank: `/banknotify`, or **Move notifications** at the bottom left of the bank. Drag them, scroll to
+change the size, save. Each player's place is kept on their own PC. ox_lib's own are placed with `Config.notify.position`.
+
+Each kind can be turned on or off in `/bankadmin` > Settings > Notifications (`Config.notify`). Messages for bosses about every move on the
+department account are off to start with.
+
 ## Logs
 
 Who did what with the bank: cash, transfers, collected paychecks, cards, stolen and locked cards, bills, price lists, department money (payroll,

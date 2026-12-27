@@ -215,9 +215,6 @@ function Bank.transfer(src, from, to, amount, text, opts)
         Econ.collect('transfer', amount, fee, ('%s → %s'):format(fromName, target.label))
     end
     logSociety(src, from, 'transfer', amount, ('To %s · %s'):format(target.label, text))
-    if target.src and target.src ~= src then
-        Notify(target.src, { description = ('%s sent you %s'):format(fromName, money(amount)), type = 'success' })
-    end
     return true, ('Sent %s to %s'):format(money(amount), target.label), { fee = fee, label = target.label }
 end
 
@@ -333,7 +330,7 @@ Actions.addMember = function(src, data)
     local t = resolveTarget(src, data.target)
     if not t or t.kind ~= 'player' then return false, 'Nobody found with that server ID or citizen ID.' end
     Bank.addMember(data.account, t.id, { deposit = data.deposit ~= false, withdraw = data.withdraw == true })
-    if t.src then Notify(t.src, { description = ('You were added to the account %s'):format(Bank.accounts[data.account].name), type = 'inform' }) end
+    if t.src then Notify(t.src, { kind = 'shared', description = ('You were added to the account %s'):format(Bank.accounts[data.account].name), type = 'inform' }) end
     return true, ('Added %s'):format(t.label)
 end
 
@@ -341,6 +338,7 @@ Actions.removeMember = function(src, data)
     if not ownerOf(src, data.account) then return false, 'Only the owner can remove people.' end
     if data.cid == Bank.accounts[data.account].creator then return false, 'The owner can\'t be removed.' end
     Bank.removeMember(data.account, data.cid)
+    Alerts.cid(data.cid, src, { kind = 'shared', type = 'inform', description = ('You were removed from the account %s.'):format(Bank.accounts[data.account].name) })
     return true, 'Removed.'
 end
 

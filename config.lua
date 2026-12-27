@@ -180,6 +180,27 @@ Config = {
     --   set blaze_banking_webhook "https://discord.com/api/webhooks/..."
     -- PINs and signatures are never logged. /banklog sends a test (admins).
     ---------------------------------------------------------------------------
+    ---------------------------------------------------------------------------
+    -- Notifications. With the bank open they show in the bank (players move and resize those with /banknotify), else as ox_lib.
+    ---------------------------------------------------------------------------
+    notify = {
+        enabled = true,
+        command = 'banknotify',  -- false = no command (there's a button in the bank too)
+        position = 'default',    -- ox_lib ones: 'default' = where ox_lib puts them, or 'top', 'top-right', 'bottom-right', 'center-left' ...
+        minAmount = 0,           -- money moving under this says nothing
+        events = {
+            transfers = true, -- someone sent you money, repeating transfers
+            paychecks = true, -- paychecks, payroll and bonuses
+            cards = true,     -- card payments, cards given, frozen or locked
+            bills = true,     -- new, paid and cancelled bills, reminders
+            taxes = true,     -- taxes and fees
+            interest = true,  -- savings interest
+            shared = true,    -- what other people do in a shared account
+            society = false,  -- bosses: every move on the department account
+            other = true,     -- anything else, also money moved by other scripts
+        },
+    },
+
     logs = {
         enabled = true,
         oxLogger = true,
