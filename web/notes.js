@@ -23,7 +23,7 @@ const toastEl = document.getElementById('toast');
 window.Notes = (() => {
   const START = { x: 1, y: 1, s: 1 }; // x, y: 0 = left / top, 1 = right / bottom. s = size
   const clamp = (n, a, b, d) => (Number.isFinite(+n) ? Math.min(b, Math.max(a, +n)) : d);
-  let at = { ...START }, was = null, ed = null;
+  let at = { ...START }, was = null, ed = null, only = false;
   const M = 20; // px kept free at the edges
   function place() {
     const right = at.x > 0.5, low = at.y > 0.5, st = toastEl.style, W = innerWidth, H = innerHeight, w = 340 * at.s;
@@ -40,13 +40,16 @@ window.Notes = (() => {
   function end(save) {
     if (!ed) return;
     ed.remove(); ed = null; toastEl.innerHTML = ''; toastEl.classList.remove('edit');
+    document.getElementById('root').inert = false;
     if (save) post('notePlace', { place: at.x === 1 && at.y === 1 && at.s === 1 ? false : at }); else at = was;
     place();
-    if (!S.view) close(); // opened with the command: give the mouse back
+    if (only || !S.view) close(); // opened with the command: the bank was only there to look at
     else if (save) toast('Saved. Your notifications show here now.');
   }
-  function edit() {
+  function edit(just) {
     if (ed) return;
+    only = just === true;
+    document.getElementById('root').inert = true; // nothing behind it can be clicked or typed in
     was = { ...at };
     toastEl.innerHTML = '';
     note({ title: 'Paycheck', description: '$1,056 was deposited into your account.', type: 'success', keep: true });
@@ -74,7 +77,7 @@ window.Notes = (() => {
     message(m) {
       if (m.action === 'notify') { if (!ed) note(m.data || {}); return true; }
       if (m.action === 'notePlace') { load(m.data); return true; }
-      if (m.action === 'noteEdit') { edit(); return true; }
+      if (m.action === 'noteEdit') { edit(m.only === true); return true; }
       return false;
     },
   };

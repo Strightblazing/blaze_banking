@@ -31,7 +31,10 @@ CreateThread(function()
     if not command then return end
     RegisterCommand(command, function()
         if BankIsOpen() then return end
+        local d = lib.callback.await('blaze_banking:server:look', false) -- your bank behind it, only to look at
+        if BankIsOpen() then return end
         BankFocus(true)
-        SendNUIMessage({ action = 'noteEdit' })
+        if d then BankSend('open', d) end
+        SendNUIMessage({ action = 'noteEdit', only = true })
     end, false)
 end)

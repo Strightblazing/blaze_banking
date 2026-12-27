@@ -7,8 +7,11 @@
 - **New ones:** money received, card payments (with what's left on a department card), taxes and fees, savings interest, what others do in a
   shared account, cards frozen, changed or cancelled, frozen accounts, and money moved by other scripts.
 - **Move and resize:** drag the bank's notifications anywhere and scroll to change their size, with `/banknotify` or **Move notifications** in the bank.
-  Every player keeps their own place.
+  Every player keeps their own place. The command shows your bank behind them, only to look at.
 - **On or off:** each kind has a switch in `/bankadmin` > Settings > Notifications, with a smallest amount and where ox_lib shows them (`Config.notify`).
+
+### Fixed
+- The server now refuses bank actions when no bank or ATM is open, and at an ATM until the card and PIN are in.
 
 ## 1.5.0 · Major update (2026-12-26)
 

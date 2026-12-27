@@ -275,7 +275,7 @@ Players hear about everything that happens to their money, also when another scr
 there; with it closed they are ox_lib notifications.
 
 Players can **move and resize** the ones in the bank: `/banknotify`, or **Move notifications** at the bottom left of the bank. Drag them, scroll to
-change the size, save. Each player's place is kept on their own PC. ox_lib's own are placed with `Config.notify.position`.
+change the size, save. The command shows your bank behind them, only to look at. Each player's place is kept on their own PC. ox_lib's own are placed with `Config.notify.position`.
 
 Each kind can be turned on or off in `/bankadmin` > Settings > Notifications (`Config.notify`). Messages for bosses about every move on the
 department account are off to start with.

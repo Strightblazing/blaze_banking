@@ -46,6 +46,9 @@ local busy = {}
 lib.callback.register('blaze_banking:server:action', function(src, name, data)
     local fn = Actions[name]
     if type(fn) ~= 'function' then return { ok = false, msg = 'Unknown action.' } end
+    local s = Sessions[src]
+    if not s then return { ok = false, msg = 'Go to a bank or an ATM first.' } end
+    if s.atm and not s.card and Cards.on() and Config.cards.requireCardAtAtm then return { ok = false, msg = 'Insert your card first.' } end
     if busy[src] then return { ok = false, msg = 'One moment…' } end
     busy[src] = true
     local ok, res, msg, extra = pcall(fn, src, type(data) == 'table' and data or {})
@@ -373,6 +376,12 @@ lib.callback.register('blaze_banking:server:open', function(src, kind, index)
     Sessions[src] = s
     local needCard = s.atm and Cards.on() and Config.cards.requireCardAtAtm
     return { needCard = needCard, data = not needCard and Bank.getData(src) or nil }
+end)
+
+--- The bank screen behind /banknotify. No session is made, so the server refuses every action from it
+lib.callback.register('blaze_banking:server:look', function(src)
+    if Sessions[src] or not Bank.ready or not GetPlayerObject(src) then return end
+    return Bank.getData(src)
 end)
 
 RegisterNetEvent('blaze_banking:server:close', function() Sessions[source] = nil end)
