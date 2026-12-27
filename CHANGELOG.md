@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 · Major update (2026-12-26)
+## 1.5.0 · Major update (2026-12-26)
 
 A new look, a real ATM, paper paychecks, and the whole bank set up in game.
 

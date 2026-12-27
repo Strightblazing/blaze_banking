@@ -117,7 +117,7 @@ CreateThread(function()
     if rbPath and rbPath ~= '' and rbPath ~= GetResourcePath(RES) and GetResourceState('Renewed-Banking') == 'started' then
         print(('^1[%s]^7 Renewed-Banking is running too. Stop it (move it to [disabled]): blaze_banking replaces it.'):format(RES))
     end
-    -- column added in 2.0.0
+    -- column added in 1.5.0
     local hasDesign = MySQL.scalar.await([[SELECT COUNT(*) FROM information_schema.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blaze_bank_cards' AND COLUMN_NAME = 'design']])
     if (tonumber(hasDesign) or 0) == 0 then MySQL.query.await('ALTER TABLE `blaze_bank_cards` ADD COLUMN `design` varchar(16) NULL') end
