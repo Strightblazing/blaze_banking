@@ -5,7 +5,8 @@ local COMMAND = A.command or 'bankadmin'
 
 --- Admins: the ace this command gets for Config.admin.group. Who is an admin can only be changed in config.lua.
 function Settings.isAdmin(src)
-    return A.enabled ~= false and type(src) == 'number' and src > 0 and IsPlayerAceAllowed(src, 'command.' .. COMMAND) == true
+    if A.enabled == false or type(src) ~= 'number' or src <= 0 then return false end
+    return IsPlayerAceAllowed(src, 'command.' .. COMMAND) and true or false -- the game answers 1, not true
 end
 
 local function who(src)
