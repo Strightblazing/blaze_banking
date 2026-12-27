@@ -24,7 +24,7 @@ CreateThread(function()
     end
 end)
 
-local DESIGNS = type(C.designs) == 'table' and #C.designs > 0 and C.designs or { { id = 'ember', label = 'Emberline', price = 0 } }
+local DESIGNS = type(C.designs) == 'table' and #C.designs > 0 and C.designs or { { id = 'ember', label = 'Contour', price = 0 } }
 
 local function designOf(id)
     for _, d in ipairs(DESIGNS) do if d.id == id then return d end end

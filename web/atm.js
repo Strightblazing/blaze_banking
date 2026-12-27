@@ -39,15 +39,16 @@ function build() {
   const el = document.createElement('div');
   const side = (s) => `<div class="am-soft am-${s}">${[0, 1, 2, 3].map((i) => `<button type="button" tabindex="-1" aria-hidden="true" data-soft="${s}${i}"></button>`).join('')}</div>`;
   el.className = 'am';
-  el.innerHTML = `<div class="am-body">${['l:12px;top:66px', 'r:12px;top:66px', 'l:12px;bottom:12px', 'r:12px;bottom:12px'].map((p, i) => `<i class="am-screw" style="${p.replace('l:', 'left:').replace('r:', 'right:')};--t:${[24, -38, 71, 8][i]}deg"></i>`).join('')}<div class="am-top"><span class="am-brand">${ico('flame', 24, 2.2)}<b class="num">${esc(D().bankName || 'Blaze Banking')}</b></span><span class="am-tag">ATM</span><i class="am-cam"></i><button type="button" class="am-x" data-k="close" aria-label="Leave the ATM">${ico('close', 18, 2)}</button></div>
+  el.innerHTML = `<div class="am-body">${['l:12px;top:66px', 'r:12px;top:66px', 'l:12px;bottom:12px', 'r:12px;bottom:12px'].map((p, i) => `<i class="am-screw" style="${p.replace('l:', 'left:').replace('r:', 'right:')};--t:${[24, -38, 71, 8][i]}deg"></i>`).join('')}<div class="am-top"><span class="am-brand">${Brand.mark(26)}<b class="num">${esc(D().bankName || Brand.name)}</b></span><span class="am-tag">ATM</span><i class="am-cam"></i><button type="button" class="am-x" data-k="close" aria-label="Leave the ATM">${ico('close', 18, 2)}</button></div>
     ${side('l')}<div class="am-bezel"><div class="am-scr" aria-live="polite"></div></div>${side('r')}
     <div class="am-reader"><span class="am-lab">Card</span><i class="am-mouth"></i><i class="am-slot"></i><i class="am-led"></i></div>
     <div class="am-keys">${KEYS.map(([k, l]) => (k ? `<button type="button" class="am-key num${l ? ' am-' + k : ''}" data-k="${k}">${l || k}</button>` : '<i class="am-blank"></i>')).join('')}<i class="am-blank"></i></div>
     <div class="am-rec"><span class="am-lab">Receipt</span><i class="am-slot"></i></div>
-    <div class="am-cash"><span class="am-lab">Cash</span><i class="am-shut"></i></div><div class="am-speak"></div><div class="am-note">Check for anything fixed over the card slot. Cover your PIN.</div></div>
-    <div class="am-wal"></div><div class="am-fly"></div>`;
+    <div class="am-cash"><span class="am-lab">Cash</span><i class="am-shut"><i></i></i></div><div class="am-speak"></div><div class="am-note">Check for anything fixed over the card slot. Cover your PIN.</div></div>
+    <div class="am-wal"></div><div class="am-tray" title="Take your cash"></div><div class="am-gate"><div class="am-fly"></div></div>`;
   el.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }); // keep Enter for the machine
   el.addEventListener('click', (e) => {
+    if (e.target.closest('.am-tray') && A.take) return A.take();
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     if (b.dataset.k) return press(b.dataset.k);
@@ -68,7 +69,7 @@ addEventListener('resize', fit);
 /* opts: { l0..l3, r0..r3: [label, action, disabled] } sit next to the machine's buttons */
 function screen(top, opts = {}) {
   const row = (s, i) => { const o = opts[s + i]; return o ? `<button type="button" class="am-opt am-o${s}" data-opt="${s + i}" data-do="${esc(o[1])}"${o[2] ? ' disabled' : ''}>${esc(o[0])}</button>` : '<span></span>'; };
-  $a('.am-scr').innerHTML = `<div class="am-bar"><span>${esc(D().bankName || 'Blaze Banking')}</span><span class="num">${new Date().toTimeString().slice(0, 5)}</span></div><div class="am-head">${top}</div><div class="am-opts">${[0, 1, 2, 3].map((i) => row('l', i) + row('r', i)).join('')}</div>`;
+  $a('.am-scr').innerHTML = `<div class="am-bar"><span>${esc(D().bankName || Brand.name)}</span><span class="num">${new Date().toTimeString().slice(0, 5)}</span></div><div class="am-head">${top}</div><div class="am-opts">${[0, 1, 2, 3].map((i) => row('l', i) + row('r', i)).join('')}</div>`;
   A.el.querySelectorAll('[data-soft]').forEach((b) => b.classList.toggle('on', !!opts[b.dataset.soft] && !opts[b.dataset.soft][2]));
 }
 const big = (t, sub, bad) => `<h1>${esc(t)}</h1>${sub ? `<p class="${bad ? 'am-bad' : ''}">${esc(sub)}</p>` : ''}`;
@@ -80,7 +81,12 @@ function draw() {
   el.dataset.mode = m;
   el.classList.toggle('am-in', !!S.atmCard || !!acc().card && S.view === 'atm');
   wallet();
-  if (m === 'cards') return screen(big(A.msg || 'Insert your card', A.msg ? 'Choose another card or leave.' : 'Pick one from your wallet below.', false));
+  clearTimeout(A.back);
+  if (m === 'cards') {
+    if (!A.msg) return idle();
+    A.back = setTimeout(() => { if (shown(el) && !A.busy && A.mode === 'cards') { A.msg = ''; draw(); } }, 4500);
+    return screen(big(A.msg, 'Choose another card or leave.'));
+  }
   if (m === 'wait') return screen(big('One moment', 'Do not leave the machine.'));
   if (m === 'pin') return screen(`<h1>Enter your PIN</h1><div class="am-pin" aria-label="${S.pin.length} of 4 digits">${[0, 1, 2, 3].map((i) => `<i class="${i < S.pin.length ? 'on' : ''}"></i>`).join('')}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || 'Cover the keypad.')}</p>`, { r3: ['Take card', 'eject'] });
   if (m === 'out' || m === 'in') {
@@ -88,10 +94,17 @@ function draw() {
     return screen(`<h1>${out ? 'How much cash?' : 'How much to put in?'}</h1><div class="am-amt num">${A.typed ? fmt(n) : '$0'}</div><p class="${A.msg || over ? 'am-bad' : ''}">${esc(A.msg || (over ? (out ? `The most you can take is ${fmt(top)}.` : `You have ${fmt(top)} in cash.`) : `Up to ${fmt(top)}. Type it on the keypad.`))}</p>`,
       { l3: [out ? `Most: ${fmt(top)}` : `All: ${fmt(top)}`, 'max', top < 1], r2: ['Confirm', 'confirm', !n || over], r3: ['Back', 'menu'] });
   }
-  if (m === 'done') return screen(big(A.last.out ? 'Take your cash' : 'Cash received', `${fmt(A.last.n)} ${A.last.out ? 'out' : 'in'}. Your balance is ${fmt(acc().balance)}.`), { r2: ['Something else', 'menu'], r3: [outWord(), 'eject'] });
+  if (m === 'done') return screen(big(!A.last.took ? 'Take your cash' : A.last.out ? 'Anything else?' : 'Cash received', `${fmt(A.last.n)} ${A.last.out ? 'out' : 'in'}. Your balance is ${fmt(acc().balance)}.`), { r2: ['Something else', 'menu'], r3: [outWord(), 'eject'] });
   const a = acc(), c = a.card, can = most();
   screen(`<small>${esc(acctLabel(a))}${c ? ` · card ending ${esc(c.last4)}` : ''}</small><div class="am-bal num">${fmt(a.balance)}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || [c ? `${fmt(c.left)} left of today’s ${fmt(c.limit)} limit` : '', fee() ? `${fmt(fee())} fee per withdrawal` : ''].filter(Boolean).join(' · ') || 'What would you like to do?')}</p>`,
     { ...Object.fromEntries([100, 250, 500, 1000].map((n, i) => ['l' + i, [fmt(n), 'cash:' + n, n > can]])), r0: ['Other amount', 'out', can < 1], r1: ['Deposit cash', 'in', cash() < 1], r3: [outWord(), 'eject'] });
+}
+
+/* the waiting screen: plays until a card goes in */
+function idle() {
+  if ($a('.am-idle')) return;
+  screen('');
+  $a('.am-scr').innerHTML = `<div class="am-idle">${Array.from({ length: 16 }, (_, i) => `<i class="am-spark" style="left:${(i * 61) % 97 + 1}%;--s:${2 + (i % 3)}px;--d:${5 + (i * 7) % 5}s;animation-delay:-${(i * 1.7).toFixed(1)}s;--x:${(i % 2 ? 1 : -1) * (12 + (i * 5) % 26)}px"></i>`).join('')}<div class="am-logo"><img src="mark.png" alt=""></div><div class="am-begin"><span class="am-hint"><i></i></span>Insert card to begin</div></div>`;
 }
 
 /* cards sticking out of the wallet, below the machine */
@@ -105,47 +118,72 @@ function wallet() {
   w.innerHTML = list.map((c, i) => `<button type="button" class="am-card" data-card="${esc(c.id)}" style="left:${left + i * step}px" aria-label="Insert ${esc(c.name)}">${Cards.face(c)}</button>`).join('') + '<div class="bc-lea"><span>Your cards</span></div>';
 }
 
-/* ---------- card in and out ---------- */
-/* p: how far the card is in the slot (0 = just below it, 1 = gone) */
-const SLOT = { x: 757, y: 103, h: 82 };
-const at = (p) => ({ transform: `translate(${SLOT.x}px,${SLOT.y - SLOT.h * p}px)`, clipPath: `inset(${SLOT.h * p}px 0 0 0)` });
-async function slide(card, frames, ms) {
-  if (calm()) return;
-  const f = $a('.am-fly');
+/* ---------- card in and out ----------
+   The card moves inside .am-gate: its top edge is the slot, its bottom edge is the top of the wallet, so the card disappears
+   into both by itself. pose() places the card's middle; tilt leans it away from you, turn 90 puts the chip end first. */
+const GATE = 103, SLOT_X = 829, CW = 180, CH = 113.5;
+const pose = (x, y, tilt = 0, turn = 0, size = 1) => ({ transform: `translate(${x - CW / 2}px,${y - CH / 2}px) rotateX(${tilt}deg) rotateZ(${turn}deg) scale(${size})` });
+const LINED = pose(SLOT_X, 88, 50, 90), PUSHED = pose(SLOT_X, 34, 56, 90), GONE = pose(SLOT_X, -72, 60, 90);
+const button = (id) => [...A.el.querySelectorAll('.am-card')].find((x) => x.dataset.card === id);
+/* where a card sits in the wallet */
+const seat = (b) => ({ x: 110 + (b ? parseFloat(b.style.left) : 290) + CW / 2, y: 572 - GATE + CH / 2 });
+/* out of the wallet, over to the slot (o: offsets) */
+const flight = (p, o) => [{ ...pose(p.x, p.y), offset: o[0], easing: 'cubic-bezier(.3,0,.3,1)' }, { ...pose(p.x, p.y - 86, 0, 0, 1.03), offset: o[1], easing: 'ease-in' },
+  { ...pose((p.x + SLOT_X) / 2, 250, 26, 52, 1.1), offset: o[2], easing: 'ease-out' }, { ...LINED, offset: o[3] }];
+async function slide(card, frames, ms, cues = []) {
+  const el = A.el, f = $a('.am-fly');
+  if (calm()) { cues.forEach((c) => c[1]()); return; }
   f.innerHTML = Cards.face(card);
   f.style.display = 'block';
-  await f.animate(frames, { duration: ms, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+  const timers = cues.map(([at, fn]) => setTimeout(() => { if (shown(el)) fn(); }, at * ms));
+  await f.animate(frames, { duration: ms, fill: 'forwards' }).finished.catch(() => {});
+  timers.forEach(clearTimeout);
   f.getAnimations().forEach((x) => x.cancel());
   f.style.display = 'none';
 }
+const click = () => { tone(150, 45, 0.06, 'triangle'); tone(420, 25, 0.03, 'square', 20); };
+const grab = (on) => A.el.classList.toggle('am-grab', on);
 async function insert(b) {
   if (A.busy) return;
   const el = A.el, c = S.atm.cards.find((x) => x.id === b.dataset.card);
   if (!c) return;
   A.busy = true; A.msg = '';
-  const k = +getComputedStyle(el).getPropertyValue('--k') || 1, r = b.getBoundingClientRect(), o = el.getBoundingClientRect();
-  const from = { transform: `translate(${(r.left - o.left) / k}px,${(r.top - o.top) / k}px)`, clipPath: 'inset(0 0 0 0)' };
+  const p = seat(b);
   b.style.visibility = 'hidden';
   if (c.blocked) {
     post('atmTried', { id: c.id });
-    await slide(c, [from, { ...at(0), offset: 0.4 }, { ...at(0.45), offset: 0.6 }, { ...at(0), offset: 0.75 }, from], 1500);
+    const back = flight(p, [0, 0.12, 0.24, 0.4]).reverse().map((k, n) => ({ transform: k.transform, offset: [0.68, 0.8, 0.9, 1][n], easing: 'ease-in-out' }));
+    await slide(c, [...flight(p, [0, 0.1, 0.22, 0.36]), { ...LINED, offset: 0.4, easing: 'ease-out' }, { ...PUSHED, offset: 0.48 }, { ...PUSHED, offset: 0.6, easing: 'ease-out' }, ...back], 2600,
+      [[0.48, () => { click(); grab(true); }], [0.6, () => { nope(); grab(false); }]]);
     if (!shown(el)) return;
-    nope(); b.style.visibility = ''; A.busy = false; A.msg = c.blocked;
+    b.style.visibility = ''; A.busy = false; A.msg = c.blocked;
     return draw();
   }
-  await slide(c, [from, { ...at(0), offset: 0.6 }, at(1)], 850);
+  await slide(c, [...flight(p, [0, 0.14, 0.32, 0.52]), { ...LINED, offset: 0.57, easing: 'ease-out' }, { ...PUSHED, offset: 0.67 }, { ...PUSHED, offset: 0.74, easing: 'linear' }, GONE], 1900,
+    [[0.66, click], [0.74, () => { grab(true); whirr(480); screen(big('Reading your card')); }]]);
   if (!shown(el)) return;
-  b.style.visibility = ''; tone(620, 90, 0.03, 'sine'); A.busy = false;
-  S.atmCard = c; S.pin = ''; A.mode = 'pin';
+  grab(false); tone(620, 90, 0.03, 'sine'); A.busy = false;
+  S.atmCard = c; S.pin = ''; A.mode = 'pin'; // the card's place in the wallet stays empty until it comes back
   draw();
 }
-const inside = () => S.atmCard || (acc().card && { kind: 'personal', design: acc().card.design });
+const inside = () => S.atmCard || (acc().card && { id: acc().card.id, kind: 'personal', design: acc().card.design, last4: acc().card.last4, holder: acc().card.holder });
+/* out of the slot, held there a moment, then back into the wallet */
 async function eject(then) {
   const el = A.el, c = inside();
-  A.busy = true; S.atmCard = null;
+  A.busy = true;
+  if (c) {
+    const b = button(c.id), p = seat(b);
+    if (b) b.style.visibility = 'hidden';
+    screen(big('Take your card'));
+    grab(true); whirr(420);
+    await slide(c, [{ ...GONE, offset: 0, easing: 'ease-out' }, { ...PUSHED, offset: 0.26 }, { ...PUSHED, offset: 0.46, easing: 'ease-in' }, { ...LINED, offset: 0.56, easing: 'ease-in' },
+      { ...pose((p.x + SLOT_X) / 2, 250, 26, 52, 1.1), offset: 0.72, easing: 'ease-out' }, { ...pose(p.x, p.y - 86, 0, 0, 1.03), offset: 0.88, easing: 'ease-in' }, { ...pose(p.x, p.y), offset: 1 }], 1900,
+      [[0.28, () => { tone(880, 90, 0.03, 'sine'); tone(880, 90, 0.03, 'sine', 170); }], [0.46, () => { grab(false); el.classList.remove('am-in'); $a('.am-wal').classList.remove('am-away'); }]]);
+    if (!shown(el)) return;
+    if (b) b.style.visibility = '';
+  }
+  S.atmCard = null; grab(false);
   el.classList.remove('am-in');
-  if (c) await slide(c, [at(1), { ...at(0), offset: 0.7 }, at(0)], 620);
-  if (!shown(el)) return;
   A.busy = false;
   then();
 }
@@ -172,6 +210,7 @@ function press(k) {
 }
 function run(what) {
   if (A.busy) return;
+  if (A.take) A.take(); // moving on takes the cash too
   if (what === 'eject') return A.mode === 'pin' ? eject(() => { S.pin = ''; A.msg = ''; A.mode = 'cards'; draw(); }) : eject(close);
   if (what === 'menu' || what === 'out' || what === 'in') { A.mode = what; A.typed = ''; A.msg = ''; return draw(); }
   if (what === 'max') { A.typed = String(A.mode === 'out' ? most() : cash()); return draw(); }
@@ -199,36 +238,91 @@ async function checkPin() {
 
 /* ---------- money ---------- */
 async function move(out, n) {
-  const el = A.el, back = A.mode, design = (acc().card || {}).design;
+  const el = A.el, back = A.mode, old = acc().card || {};
   A.busy = true; A.mode = 'wait'; draw();
   const res = await post('action', { name: out ? 'withdraw' : 'deposit', data: { account: acc().id, amount: n } });
   if (!shown(el)) return;
   if (!res || !res.ok) { nope(); A.busy = false; A.mode = back; A.msg = (res && res.msg) || 'No answer from the bank. Try again.'; return draw(); }
   if (res.data) S.data = res.data;
-  if (acc().card) acc().card.design = design;
-  A.last = { out, n };
-  whirr(700);
-  await bills(out, n);
+  if (acc().card) acc().card.design = old.design;
+  A.last = { out, n, took: !out };
+  await (out ? pay(n) : feed(n));
   if (!shown(el)) return;
   A.busy = false; A.mode = 'done'; draw();
   receipt(out, n);
 }
-/* a banknote: border, fine lines, seal (gradient free, so copies never clash) */
-const NOTE = `<svg viewBox="0 0 160 88" aria-hidden="true"><rect width="160" height="88" fill="#CDD6C0"/><g fill="none" stroke="#6F8C6C" stroke-width=".6">${Array.from({ length: 15 }, (_, i) => `<path d="M8 ${10 + i * 4.8}Q44 ${2 + i * 4.8} 80 ${10 + i * 4.8}T152 ${10 + i * 4.8}"/>`).join('')}</g><rect x="5" y="5" width="150" height="78" fill="none" stroke="#3E5D42" stroke-width="3"/><rect x="9.500" y="9.500" width="141" height="69" fill="none" stroke="#3E5D42"/><ellipse cx="80" cy="44" rx="24" ry="29" fill="#E1E6D6" stroke="#3E5D42" stroke-width="2"/><path transform="translate(65 25) scale(1.500)" fill="#3E5D42" d="M11 0c1 5 7 7.500 7 14.500C18 20 14.500 24 10 24s-8-3.500-8-8.500C2 11 5 9.500 5.500 6c2 1 2.800 2.500 2.800 4.200C10.500 7.500 11.500 4 11 0Z"/><circle cx="127" cy="44" r="10" fill="#5E8A5F"/><g fill="#2F4B33" font-family="Georgia,serif" font-weight="700" font-size="15"><text x="13" y="25">100</text><text x="121" y="25">100</text><text x="13" y="74">100</text><text x="121" y="74">100</text></g></svg>`;
+/* a banknote: border, fine lines, seal. Each value has its own colour: [paper, ink] */
+const INK = { 100: ['#CFD8C4', '#36573D'], 50: ['#E3CFC9', '#7A3B33'], 20: ['#D5DCBC', '#55652A'], 10: ['#EADBB6', '#80591A'], 5: ['#D8D0E0', '#574070'], 1: ['#DADAD2', '#4A4F4C'] };
+const note = (v) => {
+  const [p, k] = INK[v], num = (x, y, a) => `<text x="${x}" y="${y}" text-anchor="${a}">${v}</text>`;
+  return `<svg viewBox="0 0 160 88" aria-hidden="true"><rect width="160" height="88" fill="${p}"/><g fill="none" stroke="${k}" stroke-opacity=".45" stroke-width=".6">${Array.from({ length: 15 }, (_, l) => `<path d="M8 ${10 + l * 4.8}Q44 ${2 + l * 4.8} 80 ${10 + l * 4.8}T152 ${10 + l * 4.8}"/>`).join('')}</g><rect x="5" y="5" width="150" height="78" fill="none" stroke="${k}" stroke-width="3"/><rect x="9.500" y="9.500" width="141" height="69" fill="none" stroke="${k}"/><ellipse cx="80" cy="44" rx="24" ry="29" fill="${p}" stroke="${k}" stroke-width="2"/><text x="80" y="58" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="40" fill="${k}">$</text><circle cx="127" cy="44" r="10" fill="${k}" opacity=".6"/><g fill="${k}" font-family="Georgia,serif" font-weight="700" font-size="15">${num(13, 25, 'start')}${num(147, 25, 'end')}${num(13, 74, 'start')}${num(147, 74, 'end')}</g></svg>`;
+};
+/* the notes for an amount, biggest first; at most 10 are drawn, and the smallest one always is */
+function notesFor(n) {
+  const list = [];
+  for (const v of [100, 50, 20, 10, 5, 1]) while (n >= v && list.length < 400) { list.push(v); n -= v; }
+  const small = list.filter((v) => v < 100).slice(-6);
+  return list.length > 10 ? Array(10 - small.length).fill(100).concat(small) : list;
+}
+/* inside .am-tray, whose top edge is the shutter: x, y = the note's middle */
+const lay = (x, y, tilt, turn, size = 1) => ({ transform: `translate(${x - 75}px,${y - 41}px) rotateX(${tilt}deg) rotateZ(${turn}deg) scale(${size})` });
+const fan = (k, n, w = 1) => (k - (n - 1) / 2) * w;
+const flick = () => { tone(1900, 16, 0.025, 'square'); tone(260, 34, 0.04, 'triangle', 8); };
+function lays(list) {
+  const t = $a('.am-tray');
+  t.innerHTML = list.map((v) => `<i>${note(v)}</i>`).join('');
+  return [...t.children];
+}
+const door = (open) => { $a('.am-cash').classList.toggle('open', open); tone(open ? 170 : 130, 70, 0.05, 'triangle'); };
+const counted = (title, n) => screen(`<h1>${title}</h1><div class="am-amt num">${fmt(n)}</div><p>Please wait.</p>`);
 
-/* notes slide out of (or into) the shutter; the money itself has already moved */
-async function bills(out, n) {
+/* cash out: the machine counts, the shutter opens, the notes come one by one and wait to be taken */
+async function pay(n) {
+  if (calm()) { A.last.took = true; return; }
+  const el = A.el, list = notesFor(n), all = list.length;
+  counted('Counting your cash', 0); whirr(650);
+  await wait(650);
+  if (!shown(el)) return;
+  door(true);
+  await wait(220);
+  if (!shown(el)) return;
+  const el2 = lays(list), gap = Math.max(85, 150 - all * 6);
+  const last = el2.map((x, k) => {
+    setTimeout(() => { if (shown(el)) { flick(); const a = $a('.am-amt'); if (a) a.textContent = fmt(Math.round((n * (k + 1)) / all)); } }, k * gap);
+    return x.animate([lay(270, -62, 50, 0), { ...lay(270 + fan(k, all, 5), 62 + k * 2, 30, fan(k, all, 1.2)), offset: 0.72 }, lay(270 + fan(k, all, 5), 50 + k * 2, 34, fan(k, all, 1.5))],
+      { duration: 330, delay: k * gap, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' });
+  }).pop();
+  await last.finished.catch(() => {});
+  if (!shown(el)) return;
+  A.take = () => take(el2, n);
+  A.wait = setTimeout(() => { if (shown(el)) take(el2, n); }, 6000);
+}
+/* the player takes the notes: they fan out, lift, and go down to the pocket */
+function take(el2, n) {
+  if (!A || !A.take) return;
+  const el = A.el, all = el2.length;
+  A.take = null; clearTimeout(A.wait); A.last.took = true;
+  if (A.mode === 'done') draw();
+  flick();
+  const ends = el2.map((x, k) => x.animate([lay(270 + fan(k, all, 5), 50 + k * 2, 34, fan(k, all, 1.5)), { ...lay(270 + fan(k, all, 15), 92 + Math.abs(fan(k, all, 3)), 8, fan(k, all, 6), 1.1), offset: 0.42, easing: 'ease-in' }, lay(270 + fan(k, all, 4), 300, 0, fan(k, all, 2), 1.15)],
+    { duration: 780, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }));
+  setTimeout(() => { if (shown(el)) door(false); }, 420);
+  ends[all - 1].finished.then(() => el2.forEach((x) => x.remove())).catch(() => {});
+}
+/* cash in: the notes come up fanned, are squared up, and the machine swallows and counts them */
+async function feed(n) {
   if (calm()) return;
-  const slot = $a('.am-cash'), stack = document.createElement('div'), notes = Math.max(1, Math.min(5, Math.ceil(n / 200)));
-  stack.className = 'am-bills';
-  stack.innerHTML = Array.from({ length: notes }, (_, i) => `<i style="left:${i * 7}px;top:${i * 3}px;transform:rotate(${[-1.2, 0.8, -0.4, 1.3, 0][i]}deg)">${NOTE}</i>`).join('');
-  slot.classList.add('open');
-  slot.appendChild(stack);
-  const hid = { transform: 'translateY(-92px)', clipPath: 'inset(92px -60px 0 0)' }, vis = { transform: 'none', clipPath: 'inset(0 -60px -20px 0)' };
-  const a = stack.animate(out ? [hid, vis] : [vis, hid], { duration: 900, easing: 'ease-in-out', fill: 'both' });
-  await a.finished.catch(() => {});
-  if (out) setTimeout(() => { stack.animate([{ transform: 'none' }, { transform: 'translateY(420px)' }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).onfinish = () => { stack.remove(); slot.classList.remove('open'); }; }, 1300);
-  else { stack.remove(); slot.classList.remove('open'); }
+  const el = A.el, list = notesFor(n), all = list.length;
+  screen(big('Put your cash in', 'Hold the notes flat.'));
+  door(true);
+  const el2 = lays(list);
+  const last = el2.map((x, k) => x.animate([{ ...lay(270 + fan(k, all, 15), 300, 0, fan(k, all, 6), 1.15), easing: 'ease-out' }, { ...lay(270 + fan(k, all, 15), 104 + Math.abs(fan(k, all, 3)), 8, fan(k, all, 6), 1.1), offset: 0.34, easing: 'ease-in-out' },
+    { ...lay(270 + fan(k, all, 1), 88 + k, 34, 0), offset: 0.58, easing: 'ease-in-out' }, { ...lay(270 + fan(k, all, 1), 46 + k, 42, 0), offset: 0.74 }, { ...lay(270 + fan(k, all, 1), 46 + k, 42, 0), offset: 0.8, easing: 'linear' }, lay(270 + fan(k, all, 1), -70, 52, 0)], { duration: 1700, fill: 'both' })).pop();
+  setTimeout(() => { if (shown(el)) whirr(400); }, 1330);
+  await last.finished.catch(() => {});
+  if (!shown(el)) return;
+  el2.forEach((x) => x.remove()); door(false);
+  for (let k = 1; k <= 8; k++) { counted('Counting', Math.round((n * k) / 8)); flick(); await wait(75); if (!shown(el)) return; }
 }
 function receipt(out, n) {
   const old = A.el.querySelector('.am-paper');
@@ -236,7 +330,7 @@ function receipt(out, n) {
   const p = document.createElement('button'), d = new Date(), line = (a, b) => `<span><i>${a}</i><b>${b}</b></span>`;
   p.type = 'button'; p.className = 'am-paper num';
   p.setAttribute('aria-label', 'Receipt. Click to throw it away');
-  p.innerHTML = `<strong>${esc(D().bankName || 'Blaze Banking')}</strong>${line(out ? 'Cash out' : 'Cash in', fmt(n))}${out && fee() ? line('Fee', fmt(fee())) : ''}${line('Balance', fmt(acc().balance))}${line('Time', d.toTimeString().slice(0, 5))}`;
+  p.innerHTML = `<strong>${esc(D().bankName || Brand.name)}</strong>${line(out ? 'Cash out' : 'Cash in', fmt(n))}${out && fee() ? line('Fee', fmt(fee())) : ''}${line('Balance', fmt(acc().balance))}${line('Time', d.toTimeString().slice(0, 5))}`;
   $a('.am-rec').appendChild(p);
   if (!calm()) p.animate([{ transform: 'translateY(-100%)', clipPath: 'inset(100% 0 0 0)' }, { transform: 'none', clipPath: 'inset(0 0 0 0)' }], { duration: 900, easing: 'steps(9)' });
 }

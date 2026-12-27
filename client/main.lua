@@ -14,7 +14,7 @@ local function focus(on)
 end
 
 local function send(action, data)
-    SendNUIMessage({ action = action, data = data })
+    SendNUIMessage({ action = action, data = data, brand = Config.brand })
 end
 
 --- Open the app. kind: 'bank' (branch index) or 'atm'
@@ -221,7 +221,7 @@ end
 function InitBanking()
     BankPlaced = lib.callback.await('blaze_banking:server:locations', false) or BankPlaced
     CreatePeds()
-    SendNUIMessage({ action = 'locale', data = { currency = Config.currency, bankName = Config.bankName } })
+    SendNUIMessage({ action = 'locale', data = { currency = Config.currency, bankName = Config.bankName }, brand = Config.brand })
 end
 
 function CreatePeds()

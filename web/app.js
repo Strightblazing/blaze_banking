@@ -173,7 +173,7 @@ function draw() {
 }
 
 function sidebarShell(sub, items, foot = '') {
-  return `<aside class="side"><div class="brand"><div class="logo"><span style="color:var(--emberInk)">${ico('flame', 22, 2.2)}</span></div><div><b class="num">${esc(D().bankName || 'Blaze Banking')}</b><small>${esc(sub || '')}</small></div></div>
+  return `<aside class="side"><div class="brand"><div class="logo"><span style="color:var(--emberInk)">${Brand.mark(24)}</span></div><div><b class="num">${esc(D().bankName || Brand.name)}</b><small>${esc(String(sub || '').replace((D().bankName || Brand.name) + ' · ', ''))}</small></div></div>
     <nav class="navs" aria-label="Sections">${items}</nav>${foot}</aside>`;
 }
 const navBtn = (id, label, icon, on, badge, attr = 'tab') => `<button class="nav${on ? ' on' : ''}" data-a="${attr}" data-v="${id}">${ico(icon)}<span>${esc(label)}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
@@ -234,10 +234,10 @@ function vOverview() {
   return `<div class="stack">${heldBanner()}
   <div class="row">
     <section class="hero" style="flex:2"><div class="between" style="align-items:flex-start"><div>
-      <div class="s13" style="color:#D9B9A4">${esc(acctLabel(acc))} · ${esc(acc.number || '')}</div>
+      <div class="s13" style="color:var(--tint)">${esc(acctLabel(acc))} · ${esc(acc.number || '')}</div>
       <div class="num big" style="margin-top:6px">${fmt(acc.balance)}</div>
       <div class="s13 ${week >= 0 ? 'in' : 'out'}" style="margin-top:4px">${week >= 0 ? '+' : '−'} ${fmt(Math.abs(week))} this week</div></div>
-      ${cardTxt ? `<div class="small" style="color:#D9B9A4;padding:6px 10px;border-radius:8px;background:#2A1C12">Debit ·· ${esc(cardTxt.last4)}</div>` : ''}</div>
+      ${cardTxt ? `<div class="small" style="color:var(--tint);padding:6px 10px;border-radius:8px;background:var(--emberBg)">Debit ·· ${esc(cardTxt.last4)}</div>` : ''}</div>
       <div class="gap10"><button class="btn pri" data-a="tab" data-v="transfers">Send money</button>${d.features.bills ? '<button class="btn" data-a="tab" data-v="bills">Pay a bill</button>' : ''}
       ${sv && acc.id !== sv.id ? '<button class="btn" data-a="toSavings">Move to savings</button>' : ''}${d.features.cards ? '<button class="btn" data-a="tab" data-v="cards">Manage cards</button>' : ''}
       ${acc.canDeposit ? `<button class="btn" data-a="deposit" data-v="${esc(acc.id)}">Deposit</button>` : ''}${acc.canWithdraw ? `<button class="btn" data-a="withdraw" data-v="${esc(acc.id)}">Withdraw</button>` : ''}</div>
@@ -245,8 +245,8 @@ function vOverview() {
     <section style="flex:1;display:flex;flex-direction:column;gap:12px">${others.slice(0, 4).map((a) => `<button class="pick" style="flex:1" data-a="selAcct" data-v="${esc(a.id)}"><div class="grow"><div style="font-size:14px;font-weight:500">${esc(acctLabel(a))}</div><div class="small faint">${esc(kindLabel(a))}${a.role === 'boss' ? ' · boss' : ''}</div></div><div class="num" style="font-size:18px;font-weight:600">${fmt(a.balance)}</div></button>`).join('') || '<div class="card faint s13">Shared and savings accounts show here. Open one at Pacific Standard or Blaine County Savings.</div>'}</section>
   </div>
   <div class="row">
-    <section class="card" style="flex:3"><div class="between"><h2>Money in and out · last 14 days</h2><div class="legend"><span><i style="background:var(--good)"></i>In</span><span><i style="background:var(--ember)"></i>Out</span></div></div>
-      <div class="chart">${days.map((x) => `<div class="d"><i style="background:var(--good);height:${(x.inn / max) * 100}%"></i><i style="background:var(--ember);height:${(x.out / max) * 100}%"></i></div>`).join('')}</div>
+    <section class="card" style="flex:3"><div class="between"><h2>Money in and out · last 14 days</h2><div class="legend"><span><i style="background:var(--good)"></i>In</span><span><i style="background:var(--out)"></i>Out</span></div></div>
+      <div class="chart">${days.map((x) => `<div class="d"><i style="background:var(--good);height:${(x.inn / max) * 100}%"></i><i style="background:var(--out);height:${(x.out / max) * 100}%"></i></div>`).join('')}</div>
       <div class="between small faint" style="margin-top:8px"><span>${when(days[0].start).replace(/ \d\d:\d\d$/, '')}</span><span>Today</span></div></section>
     <section class="card" style="flex:2;display:flex;flex-direction:column;gap:14px"><div class="between"><h2>Latest pay stub</h2>${d.features.stubs ? '<button class="btn sm" data-a="tab" data-v="stubs">All stubs</button>' : ''}</div>
       ${stub ? `<div class="between s13 muted"><span>${esc(stub.job || '')}${stub.grade ? ' · ' + esc(stub.grade) : ''}</span><span>${when(stub.time)}</span></div>
@@ -551,7 +551,7 @@ function renderCity() {
   const maxTax = Math.max(1, ...c.taxes.map((t) => t.total));
   const cols = 'grid-template-columns:minmax(0,1fr) 130px 120px 120px 120px 130px';
   return `<div class="stack">
-    <div class="row"><section class="hero" style="flex:2;gap:10px"><div class="s13" style="color:#D9B9A4">${esc(c.cityLabel)} · read only</div><div class="num big">${fmt(c.cityBalance)}</div>
+    <div class="row"><section class="hero" style="flex:2;gap:10px"><div class="s13" style="color:var(--tint)">${esc(c.cityLabel)} · read only</div><div class="num big">${fmt(c.cityBalance)}</div>
       <div class="gap10" style="gap:24px;font-size:14px"><span class="in">+ ${fmt(c.cityIn)} in this week</span><span class="out">− ${fmt(c.cityOut)} out this week</span></div></section>
       <section class="card" style="flex:1;display:flex;flex-direction:column;gap:10px"><h2>Tax rates</h2>${c.rates ? Object.entries(c.rates).map(([k, v]) => `<div class="between s13"><span class="muted">${esc(k[0].toUpperCase() + k.slice(1))}</span><span class="num">${v}%</span></div>`).join('') : '<div class="faint s13">Blaze Economy is not running.</div>'}</section></div>
     <div class="row"><section class="card" style="flex:1"><h2 style="margin-bottom:12px">Tax collected · last 7 days</h2>${c.taxes.map((t) => `<div style="margin-bottom:12px"><div class="between s13"><span>${esc(t.kind[0].toUpperCase() + t.kind.slice(1))}</span><span class="num">${fmt(t.total)}</span></div><div class="bar" style="height:8px;margin-top:6px"><i style="width:${(t.total / maxTax) * 100}%"></i></div></div>`).join('') || '<div class="faint s13">No tax collected this week.</div>'}</section>
@@ -652,8 +652,8 @@ function vPayroll(s) {
     <section class="table"><div class="thead" style="${cols};padding:12px 16px"><span></span><span>Employee</span><span>Rank</span><span>Hours</span><span>Rate</span><span>Pay</span><span style="text-align:right">Net (est.)</span></div>${rows || '<div class="empty">Nobody in this job yet.</div>'}</section>
     <div class="row" style="gap:16px;align-items:stretch"><section class="card" style="flex:1;display:flex;flex-direction:column;gap:10px"><label class="field">Note on every pay stub (optional)<input data-f="runNote" maxlength="120" value="${esc(S.form.runNote || '')}"></label>
       <div class="small faint">Pay starts at hours on duty × the rank's hourly rate; change any amount. Offline staff are paid too and see the stub next login. You can't pay yourself here.</div></section>
-      <section class="hero" style="width:360px;flex-shrink:0;padding:16px 18px;gap:8px"><div class="between s13"><span style="color:#D9B9A4">${n} people · gross</span><span class="num" id="pg">${fmt(gross)}</span></div>
-        <div class="between s13"><span style="color:#D9B9A4">Income tax</span><span class="num out" id="pt">− ${fmt(gross * rate / 100)}</span></div><div class="between s13"><span style="color:#D9B9A4">Balance after</span><span class="num" id="pa">${fmt(s.balance - gross)}</span></div>
+      <section class="hero" style="width:360px;flex-shrink:0;padding:16px 18px;gap:8px"><div class="between s13"><span style="color:var(--tint)">${n} people · gross</span><span class="num" id="pg">${fmt(gross)}</span></div>
+        <div class="between s13"><span style="color:var(--tint)">Income tax</span><span class="num out" id="pt">− ${fmt(gross * rate / 100)}</span></div><div class="between s13"><span style="color:var(--tint)">Balance after</span><span class="num" id="pa">${fmt(s.balance - gross)}</span></div>
         <button class="btn pri" data-a="runPayroll"${n ? '' : ' disabled'}>Pay ${n} ${n === 1 ? 'person' : 'people'}</button></section></div></div>`;
 }
 
@@ -779,14 +779,15 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('message', (e) => {
   const m = e.data || {};
+  Brand.set(m.brand);
   if (m.action === 'locale') { S.currency = (m.data && m.data.currency) || 'USD'; return; }
   Cards.reset();
   Atm.reset();
   S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.sq = ''; S.sfilter = 'all'; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
   if (m.action === 'open') { S.data = m.data; S.view = m.data && m.data.atm ? 'atm' : 'bank'; S.tab = 'overview'; }
-  else if (m.action === 'openAtm') { S.atm = m.data; S.view = 'atmCards'; S.data = { bankName: (m.data && m.data.bankName) || 'Blaze Banking' }; }
-  else if (m.action === 'openSociety') { S.soc = m.data; S.view = 'society'; S.socTab = (m.data && m.data.openTab) || 'funds'; S.data = S.data || { bankName: 'Blaze Banking' }; }
-  else if (m.action === 'openCity') { S.city = m.data; S.view = 'cityOnly'; S.data = S.data || { bankName: 'Blaze Banking' }; }
+  else if (m.action === 'openAtm') { S.atm = m.data; S.view = 'atmCards'; S.data = { bankName: (m.data && m.data.bankName) || Brand.name }; }
+  else if (m.action === 'openSociety') { S.soc = m.data; S.view = 'society'; S.socTab = (m.data && m.data.openTab) || 'funds'; S.data = S.data || { bankName: Brand.name }; }
+  else if (m.action === 'openCity') { S.city = m.data; S.view = 'cityOnly'; S.data = S.data || { bankName: Brand.name }; }
   else return;
   render();
 });
@@ -820,7 +821,7 @@ const Mock = {
     const now = Math.floor(Date.now() / 1000), h = 3600, d = 86400;
     const tx = (title, message, amount, type, ago, category) => ({ title, message, amount, trans_type: type, time: now - ago, category, issuer: '', receiver: '' });
     return {
-      bankName: 'Blaze Banking', currency: 'USD', branch: 'Fleeca · Legion Square',
+      bankName: Brand.name, currency: 'USD', branch: 'Fleeca · Legion Square',
       player: { cid: 'ABC12345', name: 'Alex Rivera', job: 'Los Santos EMS', grade: 'Captain', cash: 1284 },
       features: { cards: true, stubs: true, savings: true, recurring: true, bills: true, printStub: true, canCreate: true, collect: true },
       heldPay: { count: 3, total: 3168, oldest: now - 26 * 60 },
@@ -842,7 +843,7 @@ const Mock = {
         { id: 2290, kind: 'bonus', job: 'Los Santos EMS', grade: 'Captain', gross: 500, tax: 60, net: 440, paidFrom: 'ambulance', issuedBy: 'Dr. A. Reyes', note: 'Great work on the Paleto pileup.', time: now - d - 5 * h },
         { id: 2284, kind: 'payroll', job: 'Los Santos EMS', grade: 'Captain', gross: 1189, tax: 143, net: 1046, paidFrom: 'ambulance', issuedBy: 'Dr. A. Reyes', hours: 14.5, period: 'Dec 8 – Dec 14', time: now - 2 * d }] },
       cardFee: 150, categories: { fuel: 'Fuel', pharmacy: 'Pharmacy', hardware: 'Hardware', food: 'Food', mechanic: 'Mechanic', any: 'Anything legal' },
-      cardOrder: { designs: [{ id: 'ember', label: 'Emberline', price: 0 }, { id: 'night', label: 'Night Shift', price: 250 }, { id: 'coast', label: 'Sundown', price: 250 }, { id: 'steel', label: 'Cold Steel', price: 1500 }], maxLimit: 5000, had: Mock.first ? {} : { ABC12345: true }, first: !!Mock.first, firstFree: true, deposit: !!Mock.first },
+      cardOrder: { designs: [{ id: 'ember', label: 'Contour', price: 0 }, { id: 'night', label: 'Night Shift', price: 250 }, { id: 'coast', label: 'Sundown', price: 250 }, { id: 'steel', label: 'Cold Steel', price: 1500 }], maxLimit: 5000, had: Mock.first ? {} : { ABC12345: true }, first: !!Mock.first, firstFree: true, deposit: !!Mock.first },
       cards: Mock.first ? [] : [
         { id: 'BLZ-C-4821', design: Mock.made || 'ember', last4: '4821', kind: 'personal', account: 'ABC12345', accountName: 'Personal checking', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', hasPin: true, wrongPins: 0, maxWrong: 3, created: now - 90 * d, expires: now + 900 * d, spent: 300, limit: 5000, carried: true, activity: [{ amount: 300, what: 'ATM withdrawal', time: now - 3 * d }] },
         { id: 'AMBU-D-0917', last4: '0917', kind: 'dept', look: 'ems', account: 'ambulance', accountName: 'Los Santos EMS', holder: 'Alex Rivera', holderIsMe: true, canManage: true, state: 'active', issuedBy: 'Dr. A. Reyes', purpose: 'Fuel + supplies', allowed: { fuel: true, pharmacy: true }, spent: 1340, limit: 2500, created: now - 30 * d, carried: true, activity: [{ amount: 92, what: 'Ron fuel · Route 68', time: now - 2 * d }] },
@@ -865,7 +866,7 @@ const Mock = {
       cards: [{ id: 'AMBU-D-0917', holder: 'Alex Rivera', purpose: 'Fuel + supplies', limit: 2500, spent: 1340, status: 'active', allowed: { fuel: true, pharmacy: true }, issuedBy: 'Dr. A. Reyes' }, { id: 'AMBU-D-0922', holder: 'Mara Quinn', purpose: 'Fuel', limit: 500, spent: 480, status: 'active', allowed: { fuel: true }, issuedBy: 'Alex Rivera' }, { id: 'AMBU-D-0901', holder: 'Casey Ward', limit: 500, spent: 0, status: 'cancelled', allowed: { fuel: true } }],
       billsOn: true, bills: Mock.data().bills.business[0], collectOn: true, paycheckMode: 'collect', paycheckWaiting: { people: 3, total: 5412 }, history: [{ title: 'Withdrawal · Supplies run', message: 'Supplies run (Boss menu)', amount: 1, type: 'withdraw', time: now - 600, by: 'Alex Rivera', byRank: 'Captain', source: 'Boss menu', issuer: 'Los Santos EMS', receiver: 'Boss menu', id: 'TX-88213' }, { title: 'Payroll · Mara Quinn', message: 'Weekly payroll', amount: 1344, type: 'withdraw', time: now - d, by: 'Alex Rivera', byRank: 'Captain', issuer: 'Los Santos EMS', receiver: 'Mara Quinn', id: 'TX-88190' }, { title: 'Bill paid', message: 'Treatment · J. Doe', amount: 350, type: 'deposit', time: now - d }, { title: 'City', message: 'Budget · Blaze Economy', amount: 40000, type: 'deposit', time: now - 2 * d }] };
   },
-  atm() { return { requireCard: true, cards: [{ id: 'BLZ-C-4821', design: 'ember', kind: 'personal', name: 'Blaze Banking Debit ·· 4821', holder: 'Alex Rivera', account: 'Personal checking' }, { id: 'AMBU-D-0917', look: 'ems', kind: 'dept', name: 'Los Santos EMS ·· 0917', holder: 'Alex Rivera', account: 'Los Santos EMS', blocked: "Department cards can't take cash." }] }; },
+  atm() { return { requireCard: true, cards: [{ id: 'BLZ-C-4821', design: 'ember', kind: 'personal', name: Brand.name + ' Debit ·· 4821', holder: 'Alex Rivera', account: 'Personal checking' }, { id: 'AMBU-D-0917', look: 'ems', kind: 'dept', name: 'Los Santos EMS ·· 0917', holder: 'Alex Rivera', account: 'Los Santos EMS', blocked: "Department cards can't take cash." }] }; },
 };
 
 if (!IN_GAME) {

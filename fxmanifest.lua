@@ -51,6 +51,8 @@ ui_page 'web/index.html'
 files {
     'web/index.html',
     'web/style.css',
+    'web/brand.js',
+    'web/mark.png',
     'web/app.js',
     'web/cards.js',
     'web/atm.js',

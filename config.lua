@@ -1,7 +1,21 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE) | fork of Renewed-Banking by uShifty / Renewed Scripts (see NOTICE.md)
 lib.locale()
 Config = {
-    bankName = 'Blaze Banking',
+    ---------------------------------------------------------------------------
+    -- Which bank is it? Sets the name, colours and mark in the app, on the ATM and on the cards.
+    -- 'fleeca', 'maze', 'lombank', 'pacific', 'blaine', 'liberty', or one you add to banks below.
+    ---------------------------------------------------------------------------
+    bank = 'fleeca',
+    bankName = false,          -- false = the bank's own name. Or type a name to use with that bank's colours.
+    -- color = the ATM sign, accent = buttons and highlights in the app (keep it light enough to read on dark), stripe = line under the sign
+    banks = {
+        fleeca  = { name = 'Fleeca',              color = '#1E8A3C', accent = '#4CC96A', stripe = '#0C0F0D' },
+        maze    = { name = 'Maze Bank',           color = '#D8121C', accent = '#FF6B70', stripe = '#0C0C0E' },
+        lombank = { name = 'Lombank',             color = '#232A5C', accent = '#98A6F2', stripe = '#D3222F' },
+        pacific = { name = 'Pacific Standard',    color = '#151F33', accent = '#C9D6EA', stripe = '#FFFFFF' },
+        blaine  = { name = 'Blaine County Savings', color = '#46607A', accent = '#9DBAD6', stripe = '#A11D2B' },
+        liberty = { name = 'Bank of Liberty',     color = '#1D4F8C', accent = '#7DB4EE', stripe = '#B5123B' },
+    },
     currency = 'USD',          -- USD, EUR, GBP ...
     progressbar = 'circle',    -- 'circle' or anything else for a bar
     renewedMultiJob = false,   -- QBCore + Renewed qb-phone multijob only
@@ -26,7 +40,7 @@ Config = {
         -- id: 'ember', 'night', 'coast' or 'steel' (the artwork is in web/cards.js). price is added to the card fee.
         -- The first one is what cards made before 1.5.0 look like. Remove a line to stop offering it.
         designs = {
-            { id = 'ember', label = 'Emberline',   price = 0 },
+            { id = 'ember', label = 'Contour',     price = 0 },
             { id = 'night', label = 'Night Shift', price = 250 },
             { id = 'coast', label = 'Sundown',     price = 250 },
             { id = 'steel', label = 'Cold Steel',  price = 1500 },
@@ -246,3 +260,14 @@ Config = {
         { model = 'u_m_m_bankman', coords = vector4(-112.22, 6471.01, 31.63, 134.18), createAccounts = true, label = 'Blaine County Savings' },
     },
 }
+
+-- The chosen bank, ready for the scripts and the app
+do
+    local id = Config.banks[Config.bank] and Config.bank or 'fleeca'
+    local b = Config.banks[id] or { name = 'Fleeca' }
+    Config.bankName = Config.bankName or b.name
+    for _, p in ipairs(Config.peds or {}) do -- "Fleeca · Legion Square" follows the chosen bank
+        if p.label then p.label = p.label:gsub('^Fleeca · ', function() return Config.bankName .. ' · ' end) end
+    end
+    Config.brand = { id = id, name = Config.bankName, color = b.color, accent = b.accent, stripe = b.stripe }
+end

@@ -9,7 +9,7 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
 const flame=c=>`<svg viewBox="0 0 20 24" aria-hidden="true"><path fill="${c}" d="M11 0c1 5 7 7.500 7 14.500C18 20 14.500 24 10 24s-8-3.500-8-8.500C2 11 5 9.500 5.500 6c2 1 2.800 2.500 2.800 4.200C10.500 7.500 11.500 4 11 0Zm-.8 13c-.4 2.500-3 3.200-3 5.800 0 1.800 1.300 3 2.900 3s3-1.200 3-3.100c0-2.400-2-3.200-2.900-5.700Z"/></svg>`;
 // Contour lines round two hot spots
-function ember(){let o='';for(const [cx,cy,n,s] of [[330,70,13,3],[70,275,8,9]])for(let i=1;i<=n;i++){let p='';for(let a=0;a<=72;a++){const t=a/72*6.28318,r=i*17*(1+.16*Math.sin(t*3+s+i*.12)+.09*Math.sin(t*5+s*2));p+=(a?'L':'M')+(cx+r*1.25*Math.cos(t)).toFixed(1)+' '+(cy+r*Math.sin(t)).toFixed(1)}o+=`<path d="${p}Z" fill="none" stroke="#FF7A3D" stroke-width="${i<4?1.8:1}" opacity="${(1-i/(n+2)).toFixed(2)}"/>`}return `<rect width="428" height="270" fill="#1C100A"/>${o}<defs><linearGradient id="eg" x2="0" y2="1"><stop offset=".5" stop-color="#1C100A" stop-opacity="0"/><stop offset=".74" stop-color="#1C100A" stop-opacity=".86"/></linearGradient></defs><rect width="428" height="270" fill="url(#eg)"/>`}
+function ember(){let o='';for(const [cx,cy,n,s] of [[330,70,13,3],[70,275,8,9]])for(let i=1;i<=n;i++){let p='';for(let a=0;a<=72;a++){const t=a/72*6.28318,r=i*17*(1+.16*Math.sin(t*3+s+i*.12)+.09*Math.sin(t*5+s*2));p+=(a?'L':'M')+(cx+r*1.25*Math.cos(t)).toFixed(1)+' '+(cy+r*Math.sin(t)).toFixed(1)}o+=`<path d="${p}Z" fill="none" style="stroke:var(--ember)" stroke-width="${i<4?1.8:1}" opacity="${(1-i/(n+2)).toFixed(2)}"/>`}return `<rect width="428" height="270" style="fill:var(--artBg)"/>${o}<defs><linearGradient id="eg" x2="0" y2="1"><stop offset=".5" style="stop-color:var(--artBg)" stop-opacity="0"/><stop offset=".74" style="stop-color:var(--artBg)" stop-opacity=".86"/></linearGradient></defs><rect width="428" height="270" fill="url(#eg)"/>`}
 // City at night
 function night(){const r=rnd(77);let o='',x=0;while(x<428){const w=20+r()*28,h=45+r()*105;o+=`<rect x="${x}" y="${270-h}" width="${w-2}" height="${h}" fill="#0A1322"/>`;for(let y=270-h+8;y<262;y+=9)for(let k=x+5;k<x+w-7;k+=7)if(r()<.36)o+=`<rect x="${k.toFixed(1)}" y="${y.toFixed(1)}" width="3" height="4" fill="${r()<.8?'#FFD48A':'#8FD0FF'}"/>`;x+=w}return `<defs><linearGradient id="ng" x2="0" y2="1"><stop stop-color="#16264A"/><stop offset="1" stop-color="#4B3C6E"/></linearGradient></defs><rect width="428" height="270" fill="url(#ng)"/>${o}<defs><linearGradient id="nv" x2="0" y2="1"><stop offset=".5" stop-color="#0A1322" stop-opacity="0"/><stop offset=".76" stop-color="#0A1322" stop-opacity=".88"/></linearGradient></defs><rect width="428" height="270" fill="url(#nv)"/>`}
 // Vespucci sundown
@@ -62,7 +62,7 @@ const mmyy = (ts) => { if (!ts) return ''; const d = new Date(ts * 1000); return
 /* o: face, dept, title (bank or job label), last, name, exp (front, bottom right), id, acc, lim, foot (back, last cell) */
 function front(o) {
   const k = face(o.face), size = Math.max(3.7, Math.min(5.2, 96 / Math.max(1, o.title.length))) / 100;
-  return `<span class="bc-f" style="--fg:${k.fg};--chip:${k.chip}"><svg class="bc-art" viewBox="0 0 428 270" preserveAspectRatio="none" aria-hidden="true">${own(k.svg)}</svg><span class="bc-t"><span class="bc-r"><span class="bc-bank">${o.dept ? '' : flame(k.fg)}<span class="bc-bn" style="font-size:calc(var(--w)*${size.toFixed(4)})">${esc(o.title)}</span></span><span class="bc-kind">${o.dept ? 'Department' : 'Debit'}</span></span><span class="bc-chip"></span><span><span class="bc-no">•••• •••• •••• ${esc(o.last || '••••')}</span><span class="bc-r bc-nm"><span>${esc(o.name)}</span><span class="num">${esc(o.exp || '')}</span></span></span></span></span>`;
+  return `<span class="bc-f" style="--fg:${k.fg};--chip:${k.chip}"><svg class="bc-art" viewBox="0 0 428 270" preserveAspectRatio="none" aria-hidden="true">${own(k.svg)}</svg><span class="bc-t"><span class="bc-r"><span class="bc-bank">${o.dept ? '' : Brand.mark()}<span class="bc-bn" style="font-size:calc(var(--w)*${size.toFixed(4)})">${esc(o.title)}</span></span><span class="bc-kind">${o.dept ? 'Department' : 'Debit'}</span></span><span class="bc-chip"></span><span><span class="bc-no">•••• •••• •••• ${esc(o.last || '••••')}</span><span class="bc-r bc-nm"><span>${esc(o.name)}</span><span class="num">${esc(o.exp || '')}</span></span></span></span></span>`;
 }
 function card3d(o) {
   const k = face(o.face), cell = (a, b) => `<span><small>${a}</small><b class="num">${esc(b)}</b></span>`;
@@ -133,7 +133,7 @@ let O = null;      // the order being filled in
 let F = null;      // the department card being issued or edited
 let hold = null;   // running hold
 let made = null;   // the card that was just made
-const order = () => D().cardOrder || { designs: [{ id: 'ember', label: 'Emberline', price: 0 }], maxLimit: 5000, had: {} };
+const order = () => D().cardOrder || { designs: [{ id: 'ember', label: 'Contour', price: 0 }], maxLimit: 5000, had: {} };
 const cash = () => (D().player && D().player.cash) || 0;
 const payable = () => accounts().filter((a) => a.kind === 'personal' || ((a.kind === 'shared' || a.kind === 'savings') && (a.role === 'owner' || a.role === 'member')));
 const designOf = (id) => order().designs.find((x) => x.id === id) || order().designs[0];
@@ -153,7 +153,7 @@ function costs() {
   const shortBy = dep > cash() ? dep - cash() : !fromCash && bank < fee ? fee - bank : 0;
   return { fee, dep, fromCash, shortBy, left: cash() - dep - (fromCash ? fee : 0), acc };
 }
-const orderFace = () => { const c = costs(); return { face: O.design, title: D().bankName || 'Blaze Banking', name: (D().player || {}).name || '', acc: c.acc.id ? acctLabel(c.acc) : '', lim: fmt(O.limit), foot: 'Set when it is made' }; };
+const orderFace = () => { const c = costs(); return { face: O.design, title: D().bankName || Brand.name, name: (D().player || {}).name || '', acc: c.acc.id ? acctLabel(c.acc) : '', lim: fmt(O.limit), foot: 'Set when it is made' }; };
 
 function vOrder() {
   if (!O || !accById(O.account)) newOrder();
@@ -258,7 +258,7 @@ function welcome(o) {
   const f = c0 ? cardFace(c0) : { ...orderFace(), last: made.last4 };
   W.className = 'bc-wel';
   W.setAttribute('aria-labelledby', 'bcWh');
-  W.innerHTML = `<canvas></canvas><div class="bc-wc">${card3d(f)}</div><h2 class="num" id="bcWh"><span class="bc-roll"><span>Welcome to</span></span><span class="bc-roll"><span>${esc(D().bankName || 'Blaze Banking')}</span></span></h2><div class="bc-rule"></div><div class="bc-roll bc-wsub"><span>Your account is open, ${esc(String((D().player || {}).name || '').split(' ')[0])}. Your card is ready to use.</span></div>
+  W.innerHTML = `<canvas></canvas><div class="bc-wc">${card3d(f)}</div><h2 class="num" id="bcWh"><span class="bc-roll"><span>Welcome to</span></span><span class="bc-roll"><span>${esc(D().bankName || Brand.name)}</span></span></h2><div class="bc-rule"></div><div class="bc-roll bc-wsub"><span>Your account is open, ${esc(String((D().player || {}).name || '').split(' ')[0])}. Your card is ready to use.</span></div>
     <div class="bc-fx"><div>Account<b class="num">${esc(acctLabel(acc))}</b></div><div>Card ending<b class="num">${esc(made.last4 || '')}</b></div><div>Balance<b class="num" id="bcBal">${fmt(total)}</b></div></div><button type="button" class="btn pri" id="bcGo">Go to my account</button><div class="bc-pk"></div>`;
   shell.appendChild(W);
   const c = W.querySelector('.bc-wc'), b = c.firstElementChild;
@@ -293,7 +293,7 @@ function welcome(o) {
       p.vy += p.g * d; p.vx *= 1 - (p.g > 0 ? 1.6 * d : 0);
       const ox = p.x, oy = p.y;
       p.x += (p.vx + (p.w ? Math.sin(n / 600 + p.w) * 18 : 0)) * d; p.y += p.vy * d;
-      x.globalAlpha = Math.min(1, p.l * 1.6); x.strokeStyle = p.l > 0.8 && p.g > 0 ? '#FFE3B0' : '#FF8A4D'; x.lineWidth = p.s; x.lineCap = 'round';
+      x.globalAlpha = Math.min(1, p.l * 1.6); x.strokeStyle = p.l > 0.8 && p.g > 0 ? '#FFFFFF' : Brand.accent; x.lineWidth = p.s; x.lineCap = 'round';
       x.beginPath(); x.moveTo(ox, oy); x.lineTo(p.x + 0.1, p.y + (p.g < 0 ? p.s : 0)); x.stroke();
     }
     x.globalAlpha = 1;
@@ -317,7 +317,7 @@ function leave(W) {
 const worksAt = (allowed, cats) => (allowed && allowed.any ? (cats || {}).any || 'Anything' : Object.keys(allowed || {}).filter((k) => allowed[k]).map((k) => (cats || {})[k] || k).join(', ')) || 'Nothing yet';
 function cardFace(c) {
   const isDept = c.kind === 'dept';
-  return { face: isDept ? c.look : c.design, dept: isDept, title: isDept ? c.accountName : D().bankName || 'Blaze Banking', last: c.last4, name: c.holder || '', id: c.id, acc: c.accountName,
+  return { face: isDept ? c.look : c.design, dept: isDept, title: isDept ? c.accountName : D().bankName || Brand.name, last: c.last4, name: c.holder || '', id: c.id, acc: c.accountName,
     exp: isDept ? fmt(c.limit) + ' a week' : mmyy(c.expires), lim: fmt(c.limit), foot: isDept ? worksAt(c.allowed, D().categories) : c.expires ? mmyy(c.expires) : 'Never' };
 }
 const STATE = { active: ['Active', 'ok'], frozen: ['Frozen', ''], lost: ['Reported lost', 'bad'], locked: ['Locked · wrong PINs', 'bad'], expired: ['Expired', ''], cancelled: ['Cancelled', ''] };
@@ -478,6 +478,6 @@ window.Cards = {
   mount: () => { hold = null; if ($('bcPile')) mountMine(); else if ($('bcAcc')) mountOrder(); else if ($('bcStage')) mountDept(); },
   reset: () => { O = null; F = null; made = null; hold = null; wOn = false; S.cardMode = null; },
   /* the front of a card, for the ATM */
-  face: (c) => front({ face: c.kind === 'dept' ? c.look : c.design, dept: c.kind === 'dept', title: c.kind === 'dept' ? c.account || '' : D().bankName || 'Blaze Banking', last: c.last4, name: c.holder || '' }),
+  face: (c) => front({ face: c.kind === 'dept' ? c.look : c.design, dept: c.kind === 'dept', title: c.kind === 'dept' ? c.account || '' : D().bankName || Brand.name, last: c.last4, name: c.holder || '' }),
 };
 })();

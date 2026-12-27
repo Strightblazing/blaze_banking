@@ -2,6 +2,9 @@
 
 ## 1.5.0 (unreleased)
 
+- **Pick your bank:** `Config.bank` = `fleeca`, `maze`, `lombank`, `pacific`, `blaine` or `liberty`. It sets the name, colours and mark in
+  the app, on the ATM and on the cards. Edit them or add your own in `Config.banks`; `Config.bankName` still overrides the name.
+  The default is now Fleeca instead of Blaze Banking.
 - **Ordering a card:** four designs to pick from, a card you can tilt and flip, a daily ATM limit, and you hold a button to
   burn the card in. Designs are looks only and their prices are in `Config.cards.designs`.
 - **First card:** put cash in while you set it up (`openingDeposit`), then an animated welcome with your bank name.
@@ -12,6 +15,8 @@
   (`Config.cards.stolenAlert`: cd_dispatch, sd-alerts, ps-dispatch or a notification).
 - **New ATM:** a real machine with a screen and side buttons, a metal keypad (or your keyboard), a slot your card slides into,
   cash from the shutter and a printed receipt. Amounts are typed on the keypad. Sounds: `Config.atm.sounds`.
+  Cards are pushed into the slot and handed back, notes are counted out one by one (click them to take them) and fed in on
+  deposits, and a waiting screen plays until a card goes in.
 - **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
 - A card fee is given back when the card could not be made, and the old card is only cancelled once the new one exists.
 

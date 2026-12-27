@@ -14,6 +14,7 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | Part | What players get |
 |---|---|
 | **Bank app** | Overview with a 14-day in / out chart, Activity with filters and search, Transfers, Accounts and members. Opens at a bank branch. |
+| **Your bank** | `Config.bank`: Fleeca, Maze Bank, Lombank, Pacific Standard, Blaine County Savings or Bank of Liberty, each with its own name, colours and mark. Add your own in `Config.banks`. |
 | **Debit cards** | A card is an item (`blaze_bankcard`). ATMs need a card and its 4-digit PIN. Players pick a design, put cash in on their first card and hold to make it. Freeze, report lost, change the PIN and set a daily ATM limit in the app. 3 wrong PINs lock it. The first card for an account is free. |
 | **ATM** | A machine with side buttons, a keypad, a card slot, cash and a receipt. Fast cash, any amount up to the card's daily limit, and deposits. `Config.atm`: fee, sounds, ATM props. |
 | **Stolen card alert** | Someone else tries a card reported lost or stolen: a chance the police get a call (`Config.cards.stolenAlert`). |
