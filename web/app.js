@@ -780,6 +780,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('message', (e) => {
   const m = e.data || {};
   Brand.set(m.brand);
+  if (m.action === 'portrait') return; // atm.js
   if (m.action === 'locale') { S.currency = (m.data && m.data.currency) || 'USD'; return; }
   Cards.reset();
   Atm.reset();

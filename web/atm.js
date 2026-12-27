@@ -264,9 +264,9 @@ async function move(out, n) {
 /* A banknote, drawn once per value and reused as a picture (380 x 162, the shape of a real bill). San Andreas money, not a copy of
    any real note. Each value: [words, tint of the paper's middle, accent colour, who is on it, the landmark] */
 const BILLS = {
-  100: ['ONE HUNDRED', '#A9C3CF', '#8A6A2C', 'JOCK CRANLEY', 'MAZE BANK TOWER'], 50: ['FIFTY', '#D3AFA6', '#8C3A3A', 'SUE MURRY', 'VINEWOOD SIGN'],
-  20: ['TWENTY', '#D9C79A', '#2F6B45', 'SOLOMON RICHARDS', 'DEL PERRO PIER'], 10: ['TEN', '#E0B98C', '#A0561F', 'CRIS FORMAGE', 'MOUNT CHILIAD'],
-  5: ['FIVE', '#C2B1CF', '#5E4380', 'DEVIN WESTON', 'SANDY SHORES'], 1: ['ONE', '#C3CDB4', '#2E4A36', 'LESTER CREST', 'EL GORDO LIGHTHOUSE'],
+  100: ['ONE HUNDRED', '#A9C3CF', '#8A6A2C', 'DEVIN WESTON', 'MAZE BANK TOWER'], 50: ['FIFTY', '#D3AFA6', '#8C3A3A', 'SOLOMON RICHARDS', 'VINEWOOD SIGN'],
+  20: ['TWENTY', '#D9C79A', '#2F6B45', 'MICHAEL DE SANTA', 'DEL PERRO PIER'], 10: ['TEN', '#E0B98C', '#A0561F', 'CRIS FORMAGE', 'MOUNT CHILIAD'],
+  5: ['FIVE', '#C2B1CF', '#5E4380', 'TREVOR PHILIPS', 'SANDY SHORES'], 1: ['ONE', '#C3CDB4', '#2E4A36', 'LESTER CREST', 'EL GORDO LIGHTHOUSE'],
 };
 /* the state's coastline and the Alamo Sea, and where each landmark is on it */
 const STATE = 'M32.7 0.3L33.4 0.3L34.0 1.7L36.4 3.2L37.4 5.0L39.3 5.8L44.2 6.3L47.3 5.5L50.3 5.5L51.3 4.8L54.0 5.0L55.3 6.1L58.9 7.0L59.9 8.3L62.3 8.5L63.6 10.6L64.9 10.6L64.2 15.9L65.2 16.4L65.2 17.1L63.6 17.8L63.2 18.8L65.6 20.1L64.7 20.8L65.1 21.6L66.6 20.8L68.6 22.7L68.6 23.4L67.9 23.7L67.6 22.6L66.2 22.2L65.9 23.6L66.9 24.2L67.7 24.1L68.9 26.7L69.9 26.7L70.5 25.7L71.9 25.9L71.2 26.7L71.2 28.7L67.9 32.2L68.2 33.5L69.2 33.0L69.9 33.4L69.2 37.2L67.9 38.5L67.9 39.5L66.9 40.2L66.2 41.7L64.6 42.7L66.2 44.3L64.2 44.5L63.2 45.3L63.9 47.8L59.9 51.5L60.3 52.8L61.6 52.5L61.9 53.3L61.3 53.6L61.6 54.9L58.9 55.8L58.8 57.8L59.8 58.4L60.3 57.9L59.9 56.9L62.3 55.9L62.3 57.4L60.6 58.4L61.3 59.8L60.3 61.6L62.9 62.6L60.9 63.2L60.3 64.1L60.3 64.9L60.9 65.2L60.6 66.2L59.8 66.1L58.8 67.2L59.3 68.9L61.6 70.9L59.9 71.5L59.9 72.7L59.3 73.2L59.3 75.9L57.6 76.9L57.6 79.8L56.6 79.5L55.9 80.0L56.8 83.0L57.8 83.0L58.9 80.2L59.6 80.2L59.6 82.0L57.6 84.2L57.9 85.3L57.3 87.8L55.1 88.3L54.6 89.8L53.3 89.5L52.3 90.8L53.0 92.6L52.3 92.8L51.5 92.1L49.5 93.6L49.6 94.8L49.0 94.6L48.8 93.5L48.0 93.5L47.6 94.5L46.3 94.1L45.7 94.6L45.3 93.8L43.8 93.3L40.0 92.8L39.5 93.3L40.0 94.8L44.3 95.1L44.7 99.3L42.2 99.3L40.0 99.3L38.3 98.1L37.0 99.6L36.7 94.1L35.4 94.8L35.0 99.3L33.7 99.3L33.4 93.8L30.0 93.3L29.7 94.1L27.4 95.3L27.7 93.0L29.1 92.1L28.1 91.0L28.6 90.5L28.2 89.6L27.1 90.3L25.4 93.0L25.7 94.5L24.4 96.9L25.7 98.4L24.1 101.4L21.7 101.4L20.3 100.4L15.1 98.8L14.1 97.8L14.4 94.6L17.8 88.8L20.8 86.8L20.6 85.2L18.4 82.2L17.8 79.5L17.1 78.9L16.1 78.9L15.8 79.8L15.1 79.7L15.1 79.0L16.1 78.7L16.1 77.9L12.1 72.5L8.1 70.4L6.8 69.1L3.5 67.9L2.8 65.9L3.5 62.6L2.2 60.8L2.2 59.9L1.3 59.1L0.5 59.1L1.5 58.6L1.8 55.8L4.0 53.8L2.8 52.5L3.8 47.3L6.1 46.0L6.1 44.3L6.8 44.0L6.8 43.2L6.1 42.8L6.5 40.2L4.8 39.8L4.3 38.2L2.5 37.7L3.5 35.2L8.1 34.0L8.8 28.9L9.8 27.2L11.5 25.7L11.5 25.1L14.3 25.1L14.9 24.4L14.4 23.2L12.5 22.6L13.8 22.2L14.1 22.7L15.3 22.7L15.9 21.4L15.1 20.9L17.1 20.3L17.4 19.1L19.4 18.9L19.4 18.3L18.3 17.3L21.4 17.6L23.9 15.3L24.2 12.8L23.4 11.6L23.1 9.5L24.9 11.3L25.6 11.3L26.4 10.3L26.4 8.6L29.4 7.0L32.0 4.0Z';
@@ -281,18 +281,51 @@ const SCENES = {
   5: (i, p) => `<path fill="url(#h1)" stroke="${i}" d="M0 27l12-9 9 5 13-11 11 9 9-6 16 11v4H0z"/><path fill="none" stroke="${i}" stroke-width=".7" d="M2 31h20M28 32h16M50 31h18M8 34h22M38 35h26M0 37h70"/><path fill="${p}" stroke="${i}" d="M24 41q0-4 4-4h22q4 0 4 4v5H24z"/><path fill="${i}" d="M28 39.500h5v3h-5zM36 39.500h5v3h-5zM46 39h4v7h-4zM24 43.500h22v1H24z"/><circle cx="31" cy="46.500" r="1.900" fill="${i}"/><path fill="none" stroke="${i}" stroke-width="1.300" stroke-linecap="round" d="M11 48V32M11 41H7v-5M11 38h4v-4M63 48V37M63 43h3v-4"/><path stroke="${i}" stroke-width=".9" d="M0 48h70"/><path stroke="${i}" stroke-width=".7" d="M57 48V9M57 9l6-4M57 9l1 7.500M57 9l-7-2.500"/>`,
   1: (i, p) => `<path fill="${i}" opacity=".16" d="M35 10L0 2v15zM35 10l35-8v15z"/><path fill="${p}" stroke="${i}" d="M31 14h8l2 25H29z"/><path fill="${i}" d="M30.500 20.500h9l.4 5h-9.800zM30 31h10.200l.4 5H29.500zM30 12.500h10V14H30z"/><path fill="${p}" stroke="${i}" d="M32 7.500h6v5h-6z"/><path fill="${i}" d="M31 7.500L35 3l4 4.500z"/><path fill="url(#h2)" stroke="${i}" d="M8 50c1-7 8-6 10-10 5-3 11-2 17-2s14 0 18 4c1 4 6 4 8 8z"/><path fill="${p}" stroke="${i}" d="M43 34l5-4 5 4v6H43z"/><path fill="none" stroke="${i}" stroke-width=".7" d="M0 44q3-2 6 0t6 0M0 48q3-2 6 0M58 44q3-2 6 0t6 0M62 48q3-2 8 0"/>`,
 };
-/* who is on it: engraved busts in an oval round 190, 80. i = ink, l = light skin, g = grey tone */
-const BUSTS = {
-  hairD: 'M167 65c-5-23 6-36 23-36s28 13 23 36l-3-3c0-9-2-14-6-18-10-3-20-3-29 0-4 4-5 9-5 18z',
-  suit: (i, l, tie) => `<path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="#5E6E60"/><path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="url(#h3)"/><path d="M177 104l13 22 13-22-13 8z" fill="${l}" stroke="${i}" stroke-width=".7"/><path d="M177 104l13 13-9 11-10-21zM203 104l-13 13 9 11 10-21z" fill="#F0F1E4" stroke="${i}" stroke-width=".9"/>${tie ? `<path d="M186 117h8l3 21h-14z" fill="${i}"/>` : ''}`,
-  100: (i, l) => ({ body: BUSTS.suit(i, l), hair: `<path d="M166 67c-4-24 6-39 25-39 19 0 28 15 23 39l-3-3c0-9-3-15-7-19-10-4-20-3-28 1-4 5-6 11-7 19z" fill="#C5CAB8" stroke="${i}" stroke-width=".9"/><path d="M170 58c1-13 8-22 21-24M175 47c4-7 10-11 18-11M184 42c6-5 14-5 20 0M210 58c0-11-4-18-11-22M168 63c0-5 0-9 2-13" fill="none" stroke="${i}" stroke-width=".8"/>`, mouth: `<path d="M180 88q10 9 20 0-10-2.500-20 0z" fill="#F7F8F0" stroke="${i}" stroke-width="1.100"/><path d="M176 84q-2 5 2 9M204 84q2 5-2 9" fill="none" stroke="${i}" stroke-width=".8"/>` }),
-  50: (i, l) => ({ back: `<path d="M160 110c-7-20-6-50 1-63 6-13 17-19 29-19s23 6 29 19c7 13 8 43 1 63-7 5-16 3-18-3h-24c-2 6-11 8-18 3z" fill="#D9DBC4" stroke="${i}" stroke-width="1"/><path d="M164 106c-5-18-4-42 1-54M168 108c-4-14-4-30-2-42M216 106c5-18 4-42-1-54M212 108c4-14 4-30 2-42" fill="none" stroke="${i}" stroke-width=".8"/>`, body: `${BUSTS.suit(i, l)}<path d="M178 108q12 14 24 0" fill="none" stroke="${i}" stroke-width="1.600" stroke-dasharray=".5 2" stroke-linecap="round"/>`, hair: `<path d="M165 72c-3-26 8-41 25-41s28 15 25 41c-5-8-8-17-11-25-7 9-20 13-31 14-3 3-6 7-8 11z" fill="#E4E5D0" stroke="${i}" stroke-width=".9"/><path d="M172 58c10-2 22-6 29-14M170 53c10-3 19-7 26-14M206 42c3 6 5 13 7 19" fill="none" stroke="${i}" stroke-width=".7"/>`, glasses: true, mouth: `<path d="M181 88q9 8 18 0-9-3.500-18 0z" fill="${i}"/><path d="M184 88.800q6 2.400 12 0" stroke="#F7F8F0" stroke-width="1.500" fill="none"/>` }),
-  20: (i, l) => ({ wide: 1.12, body: BUSTS.suit(i, l, true), hair: `<path d="M168 62c-4-19 4-32 22-32s26 13 22 32l-3-5c0-7-3-10-7-12-8-2-16-3-24 0-5 2-7 6-7 12z" fill="#D2D6C4" stroke="${i}" stroke-width=".9"/><path d="M171 54c0-9 5-15 9-17 3 3 7 1 9-2 4 4 8 3 11 1 5 4 8 10 8 17M176 44c3-1 5-3 6-5M197 41c3 1 6 2 8 5" fill="none" stroke="${i}" stroke-width=".8"/>`, extra: `<path d="M176 80q-3 7 1 14M204 80q3 7-1 14M178 77q4 3 8 1M194 78q4 2 8-1M180 54h20M182 51h16" fill="none" stroke="${i}" stroke-width=".7"/>`, brow: 3 }),
-  10: (i, l) => ({ body: `<path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="#C7D0C4" stroke="${i}"/><path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="url(#h1)"/><path d="M174 100q16 9 32 0l3 13q-19 11-38 0z" fill="#E8EADB" stroke="${i}"/><path d="M190 118v22M152 118c6 10 20 14 32 10M150 123c8 11 22 14 34 10" fill="none" stroke="${i}" stroke-width="1.500"/><path d="M152 118c6 10 20 14 32 10M150 123c8 11 22 14 34 10" fill="none" stroke="#F3F4EA" stroke-width=".6" stroke-dasharray="1 1.500"/>`, hair: `<path d="${BUSTS.hairD}" fill="#3B4A3F"/><path d="M172 52c2-9 8-15 18-16M178 45c5-5 12-6 18-5M209 56c0-9-3-14-8-18" fill="none" stroke="#C9CFBA" stroke-width=".8"/>` }),
-  5: (i, l) => ({ wide: 1.05, body: `<path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="#6D7C6E"/><path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="url(#h1)"/><path d="M177 103l13 19 13-19-13 6z" fill="${l}"/><path d="M176 101l14 21-11 5-12-19zM204 101l-14 21 11 5 12-19z" fill="#8E9B8C" stroke="${i}"/><path d="M190 122v18" stroke="${i}"/>`, hair: `<path d="${BUSTS.hairD}" fill="#3B4A3F"/><path d="M174 47c4-6 9-9 16-9M188 41c6-2 12-1 16 3" fill="none" stroke="#C9CFBA" stroke-width=".8"/>`, beard: 'M170 78c1 14 9 25 20 25s19-11 20-25c-3 5-6 7-10 7h-20c-4 0-7-2-10-7z' }),
-  1: (i, l) => ({ wide: 1.14, body: `<path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="#46564A"/><path d="M142 140c2-24 16-31 35-35h26c19 4 33 11 35 35z" fill="url(#h1)"/><path d="M174 103q16 12 32 0l2 8q-18 13-36 0z" fill="#7F8D7F" stroke="${i}"/>`, hair: `<path d="M169 78c-5-11-5-22 0-31 2 5 2 12 2 20zM211 78c5-11 5-22 0-31-2 5-2 12-2 20z" fill="#3B4A3F"/><path d="M174 45c3-6 8-8 14-8M192 38c5 0 9 2 12 5" fill="none" stroke="${i}" stroke-width=".6" opacity=".7"/>`, glasses: true, beard: 'M179 85h22c3 9-3 18-11 18s-14-9-11-18z' }),
-};
 const bills = {};
+const photos = {};
+/* A character's photo, printed in the note's ink: light is paper, dark is ink, with fine engraving lines in the shadows */
+function print(img) {
+  const w = 480, h = 620, c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = w; c.height = h;
+  const k = Math.max(w / img.width, h / img.height), iw = img.width * k, ih = img.height * k;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, (w - iw) / 2, h - ih, iw, ih);
+  const d = x.getImageData(0, 0, w, h), p = d.data, light = new Float32Array(w * h), count = new Uint32Array(256);
+  let seen = 0;
+  for (let i = 0; i < w * h; i++) {
+    const l = p[i * 4] * 0.35 + p[i * 4 + 1] * 0.5 + p[i * 4 + 2] * 0.15;
+    light[i] = l;
+    if (p[i * 4 + 3] > 128) { count[l | 0]++; seen++; }
+  }
+  if (seen < w * h * 0.08) return null; // empty photo
+  const at = (part) => { let n = 0; for (let l = 0; l < 256; l++) if ((n += count[l]) >= seen * part) return l; return 255; };
+  const lo = at(0.02), hi = at(0.985);
+  if (hi - lo < 25) return null; // blank photo
+  const PAPER = [233, 235, 220], INK = [30, 46, 35];
+  for (let i = 0; i < w * h; i++) {
+    const X = i % w, Y = (i / w) | 0, dark = 1 - Math.pow(Math.min(1, Math.max(0, (light[i] - lo) / (hi - lo))), 0.8);
+    const wave = Math.abs((((Y + X * 0.18 + dark * 5) / 5) % 1) - 0.5) * 2, line = Math.min(1, Math.max(0, (dark * 1.15 - wave) * 3));
+    const ink = Math.min(1, dark * 0.8 + line * 0.24);
+    for (let n = 0; n < 3; n++) p[i * 4 + n] = PAPER[n] + (INK[n] - PAPER[n]) * ink;
+  }
+  x.putImageData(d, 0, 0);
+  return c.toDataURL('image/webp', 0.9);
+}
+addEventListener('message', (e) => {
+  const m = e.data || {}, q = m.data || {};
+  if (m.action !== 'portrait' || !BILLS[q.value]) return;
+  const img = new Image(), done = () => post('portraitDone', {});
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const pic = print(img);
+      if (pic) { photos[q.value] = pic; if (q.name) BILLS[q.value][3] = esc(q.name); delete bills[q.value]; }
+    } catch { /* keep the stand-in */ }
+    done();
+  };
+  img.onerror = done;
+  img.src = q.src || `https://nui-img/${q.txd}/${q.txd}?t=${Date.now()}`;
+});
 function bill(v) {
   if (bills[v]) return bills[v];
   const [words, tint, big, who, place] = BILLS[v], ink = '#26382C', green = '#2C6A48', T = Math.PI * 2;
@@ -310,14 +343,7 @@ function bill(v) {
   const seal = (cx, cy, c, inside) => `<path d="${teeth(cx, cy, 17, 30)}" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="${cx}" cy="${cy}" r="11.500" fill="none" stroke="${c}"/>${inside}`;
   const serial = 'LS ' + String(Math.floor(rnd() * 9e7) + 1e7) + ' ' + 'ABCDEFGH'[Math.floor(rnd() * 8)];
   const hatch = (id, gap, w, turn) => `<pattern id="${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${turn})"><path d="M0 0H${gap}" stroke="${ink}" stroke-width="${w}"/></pattern>`;
-  // the portrait: flat tones and engraving lines
-  const skin = '#E6E8D8', b = BUSTS[v](ink, '#D9DCC9'), mouth = b.mouth || `<path d="M182 90q8-3 16 0q-8 4-16 0z" fill="${ink}"/><path d="M185 95h10" stroke="${ink}" stroke-width=".7"/>`;
-  const face = `<g clip-path="url(#ov)"><rect x="140" y="20" width="100" height="120" fill="#D3D8C2"/><rect x="140" y="20" width="100" height="120" fill="url(#h1)"/>${b.back || ''}
-    <path d="M177 96h26v14l-13 13-13-13z" fill="#D9DCC9"/><path d="M177 97h26v9c-8 5-18 5-26 0z" fill="url(#h2)"/>${b.body}
-    <g transform="translate(190 0) scale(${b.wide || 1} 1) translate(-190 0)"><path d="M169 66c0-20 9-29 21-29s21 9 21 29c0 8-1 15-4 22-4 9-10 15-17 15s-13-6-17-15c-3-7-4-14-4-22z" fill="${skin}" stroke="${ink}" stroke-width=".9"/>
-    <path d="M199 42c8 4 12 12 12 24 0 8-1 15-4 22-4 9-10 15-17 15 9-9 13-20 13-32 0-13-1-22-4-29z" fill="url(#h2)" opacity=".8"/>${b.beard ? `<path d="${b.beard}" fill="url(#h3)"/>` : ''}${b.extra || ''}${b.hair}
-    <path d="M174 65q6-4 12-1M194 64q6-3 12 1" fill="none" stroke="${ink}" stroke-width="${b.brow || 2.2}"/><path d="M175 71q5-4 10 0q-5 3-10 0zM195 71q5-4 10 0q-5 3-10 0z" fill="#F3F4EA" stroke="${ink}" stroke-width=".9"/><circle cx="180" cy="71" r="1.900" fill="${ink}"/><circle cx="200" cy="71" r="1.900" fill="${ink}"/>
-    ${b.glasses ? `<path d="M171.500 67h16v7q-8 5-16 0zM192.500 67h16v7q-8 5-16 0zM187.500 69h5M171.500 68l-3-1M208.500 68l3-1" fill="none" stroke="${ink}" stroke-width="1.300"/>` : ''}<path d="M189 70c0 6-3 9-4 12q5 4 10 0" fill="none" stroke="${ink}" stroke-width="1"/>${mouth}</g></g>`;
+  const face = `<g clip-path="url(#ov)"><rect x="140" y="20" width="100" height="120" fill="#CBD1BA"/><rect x="140" y="20" width="100" height="120" fill="url(#h1)"/><image href="${photos[v] || FACES[v]}" x="143" y="24" width="94" height="121.600"/></g>`;
   const [sx, sy] = SPOT[v], spike = Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + (k * Math.PI) / 5, q = k % 2 ? 2.6 : 6.2; return (k ? 'L' : 'M') + (sx + q * Math.cos(a)).toFixed(1) + ' ' + (sy + q * Math.sin(a)).toFixed(1); }).join('') + 'Z';
   const state = `<g transform="translate(240 37) scale(.89)" stroke-linejoin="round"><path d="${STATE}" fill="#DFE2CF"/><path d="${STATE}" fill="${big}" fill-opacity=".2" stroke="${ink}" stroke-width="1.300"/><path d="${STATE}" fill="url(#h1)" opacity=".55"/><path d="${ALAMO}" fill="#EEF0E2" stroke="${ink}" stroke-width=".8"/><path d="${spike}" fill="${big}" stroke="#F4F5EA" stroke-width="1.300" paint-order="stroke"/></g>`;
   const scene = `<g transform="translate(72 49)"><g clip-path="url(#sc)"><rect width="70" height="50" fill="#DFE2CF"/><rect width="70" height="50" fill="url(#h1)" opacity=".35"/>${SCENES[v](ink, '#EBEDDD')}</g><rect width="70" height="50" rx="2" fill="none" stroke="${ink}" stroke-width="1.200"/></g>`;

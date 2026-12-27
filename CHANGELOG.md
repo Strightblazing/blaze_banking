@@ -15,7 +15,7 @@
   (`Config.cards.stolenAlert`: cd_dispatch, sd-alerts, ps-dispatch or a notification).
 - **New ATM:** a real machine with a screen and side buttons, a metal keypad (or your keyboard), a slot your card slides into,
   cash from the shutter and a printed receipt. Amounts are typed on the keypad. Sounds: `Config.atm.sounds`.
-  Cards are pushed into the slot and handed back, San Andreas banknotes ($1 to $100, each with a GTA face, a landmark and the state outline) are counted out one by one (click them to take them) and fed in on
+  Cards are pushed into the slot and handed back, San Andreas banknotes ($1 to $100, each with a GTA character the game photographs itself (`Config.atm.portraits`), a landmark and the state outline) are counted out one by one (click them to take them) and fed in on
   deposits, and a waiting screen plays until a card goes in.
 - **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
 - A card fee is given back when the card could not be made, and the old card is only cancelled once the new one exists.

@@ -78,6 +78,15 @@ Config = {
     atm = {
         fee = 0, -- flat fee per ATM withdrawal (0 = free)
         sounds = true, -- key beeps and the cash motor (only the player at the ATM hears them)
+        -- Who is on the banknotes. The game photographs the character itself, so any ped model works. false = drawn stand-ins.
+        portraits = {
+            [100] = { model = 'ig_devin',        name = 'DEVIN WESTON' },
+            [50]  = { model = 'ig_solomon',      name = 'SOLOMON RICHARDS' },
+            [20]  = { model = 'player_zero',     name = 'MICHAEL DE SANTA' },
+            [10]  = { model = 'ig_chrisformage', name = 'CRIS FORMAGE' },
+            [5]   = { model = 'player_two',      name = 'TREVOR PHILIPS' },
+            [1]   = { model = 'ig_lestercrest',  name = 'LESTER CREST' },
+        },
         models = {
             `prop_atm_01`,
             `prop_atm_02`,

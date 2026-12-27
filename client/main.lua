@@ -19,6 +19,7 @@ end
 
 --- Open the app. kind: 'bank' (branch index) or 'atm'
 local function openApp(kind, index)
+    if kind == 'atm' then TakePortraits() end -- client/portraits.lua
     local res = lib.callback.await('blaze_banking:server:open', false, kind, index)
     if not res then
         return lib.notify({ title = Config.bankName, description = locale('loading_failed'), type = 'error' })

@@ -41,6 +41,7 @@ server_scripts {
 
 client_scripts {
     'client/framework.lua',
+    'client/portraits.lua', -- faces on the banknotes
     'client/main.lua',
     'client/bills.lua',
     'client/creator.lua',
@@ -55,6 +56,7 @@ files {
     'web/mark.png',
     'web/app.js',
     'web/cards.js',
+    'web/faces.js',
     'web/atm.js',
     'locales/*.json',
 }
