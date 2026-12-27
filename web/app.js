@@ -108,6 +108,7 @@ function close() {
   Cards.reset();
   Paychecks.reset();
   Atm.reset();
+  Office.reset();
   lastScreen = null;
   post('close');
 }
@@ -155,7 +156,7 @@ const kindLabel = (a) => ({ personal: 'Personal checking', savings: 'Savings', s
 let lastScreen = null;
 function render() {
   if (!S.view) return;
-  const screen = [S.view, S.tab, S.socTab, !!S.atmCard, S.cardMode].join('|');
+  const screen = [S.view, S.tab, S.socTab, !!S.atmCard, S.cardMode, Office.tab()].join('|');
   // same screen: stay where the player had scrolled to
   const spots = ['.body', '.navs'].map((q) => { const x = screen === lastScreen && root.querySelector(q); return x ? x.scrollTop : 0; });
   draw();
@@ -168,6 +169,7 @@ function render() {
 function draw() {
   root.classList.remove('hidden');
   if (S.view === 'atmCards' || S.view === 'atm') return Atm.draw();
+  if (S.view === 'gov') return Office.draw();
   const nav = S.view === 'society' ? socNav() : S.view === 'cityOnly' ? cityNav() : bankNav();
   let body = '';
   if (S.view === 'society') body = renderSociety();
@@ -187,10 +189,11 @@ function bankNav() {
   const bills = (d.bills && d.bills.open) ? d.bills.open.length : 0;
   const items = [['overview', 'Overview', 'home'], ['activity', 'Activity', 'list'], f.stubs && ['stubs', 'Pay stubs', 'stub'], ['transfers', 'Transfers', 'xfer'],
     f.bills && ['bills', 'Bills', 'bill', bills], f.savings && ['savings', 'Savings', 'save'], f.cards && ['cards', 'Cards', 'card'], ['accounts', 'Accounts & members', 'users'],
-    d.government && ['city', 'City books', 'city']].filter(Boolean).map((x) => navBtn(x[0], x[1], x[2], S.tab === x[0], x[3])).join('');
+    d.government && !d.office && ['city', 'City books', 'city']].filter(Boolean).map((x) => navBtn(x[0], x[1], x[2], S.tab === x[0], x[3])).join('');
   const boss = (d.bossOf || []).map((b) => navBtn(b.job, `Society · ${b.label}`, 'boss', false, 0, 'society')).join('');
+  const gov = d.office ? navBtn('gov', 'Governor\'s Office', 'city', false, 0, 'openOffice') : '';
   const foot = `<div class="cashbox slim"><span class="s13 muted">Cash on hand</span><b class="num">${fmt(d.player && d.player.cash)}</b></div>`;
-  return sidebarShell(d.branch || 'Bank', items + (boss ? `<div class="label" style="margin:14px 14px 4px">Boss</div>${boss}` : ''), foot);
+  return sidebarShell(d.branch || 'Bank', items + (boss ? `<div class="label" style="margin:14px 14px 4px">Boss</div>${boss}` : '') + (gov ? `<div class="label" style="margin:14px 14px 4px">State</div>${gov}` : ''), foot);
 }
 
 function header() {
@@ -259,7 +262,7 @@ function vOverview() {
   <div class="row">
     <section class="card" style="flex:3"><div class="between" style="margin-bottom:8px"><h2>Recent activity</h2><button class="btn sm" data-a="tab" data-v="activity">View all</button></div>${tx.slice(0, 6).map(txRow).join('') || '<div class="empty">No activity yet.</div>'}</section>
     <section class="card" style="flex:2;display:flex;flex-direction:column;gap:12px"><h2>Coming up</h2>${up.map((u) => `<div class="between" style="padding:12px 14px;border-radius:12px;background:var(--card2)"><div class="grow"><div style="font-size:14px;font-weight:500" class="ell">${esc(u.t)}</div><div class="small ${u.warn ? 'out' : 'faint'} ell">${esc(u.s)}</div></div><div class="num" style="font-weight:600">${u.a}</div></div>`).join('') || '<div class="faint s13">Nothing due.</div>'}</section>
-  </div></div>`;
+  </div>${d.taxes ? `<section class="card tx-b"><h2>Taxes</h2>${d.taxes.map((t) => `<span class="s13"><span class="muted">${esc(t.name)}</span> <b class="num">${t.rate}%</b></span>`).join('')}<span class="small faint grow" style="text-align:right">Set by the governor</span></section>` : ''}</div>`;
 }
 
 /* ---- transaction detail sheet ---- */
@@ -563,7 +566,7 @@ function renderCity() {
   return `<div class="stack">
     <div class="row"><section class="hero" style="flex:2;gap:10px"><div class="s13" style="color:var(--tint)">${esc(c.cityLabel)} · read only</div><div class="num big">${fmt(c.cityBalance)}</div>
       <div class="gap10" style="gap:24px;font-size:14px"><span class="in">+ ${fmt(c.cityIn)} in this week</span><span class="out">− ${fmt(c.cityOut)} out this week</span></div></section>
-      <section class="card" style="flex:1;display:flex;flex-direction:column;gap:10px"><h2>Tax rates</h2>${c.rates ? Object.entries(c.rates).map(([k, v]) => `<div class="between s13"><span class="muted">${esc(k[0].toUpperCase() + k.slice(1))}</span><span class="num">${v}%</span></div>`).join('') : '<div class="faint s13">Blaze Economy is not running.</div>'}</section></div>
+      <section class="card" style="flex:1;display:flex;flex-direction:column;gap:10px"><h2>Tax rates</h2>${c.rates ? Object.entries(c.rates).map(([k, v]) => `<div class="between s13"><span class="muted">${esc(k[0].toUpperCase() + k.slice(1))}</span><span class="num">${v}%</span></div>`).join('') : '<div class="faint s13">No taxes yet.</div>'}</section></div>
     <div class="row"><section class="card" style="flex:1"><h2 style="margin-bottom:12px">Tax collected · last 7 days</h2>${c.taxes.map((t) => `<div style="margin-bottom:12px"><div class="between s13"><span>${esc(t.kind[0].toUpperCase() + t.kind.slice(1))}</span><span class="num">${fmt(t.total)}</span></div><div class="bar" style="height:8px;margin-top:6px"><i style="width:${(t.total / maxTax) * 100}%"></i></div></div>`).join('') || '<div class="faint s13">No tax collected this week.</div>'}</section>
       <section class="card" style="flex:1"><h2 style="margin-bottom:6px">City account history</h2>${c.recent.slice(0, 8).map((t) => `<div class="between" style="padding:9px 0;border-bottom:1px solid var(--row);font-size:13px"><span class="faint" style="width:110px">${when(t.time)}</span><span class="grow ell">${esc(t.message || t.title)}</span><span class="num ${t.type === 'deposit' ? 'in' : 'out'}">${signed(t.amount, t.type === 'deposit')}</span></div>`).join('') || '<div class="faint s13">Nothing yet.</div>'}</section></div>
     <section class="table"><div class="thead" style="${cols}"><span>Department</span><span>Balance</span><span>In · 7 days</span><span>Out · 7 days</span><span>Payroll</span><span>Dept cards</span></div>
@@ -834,7 +837,7 @@ function rerenderKeepFocus(id) {
 
 document.addEventListener('keydown', (e) => {
   if (!S.view) return;
-  if (e.key === 'Escape') { if (Paychecks.escape()) return; if (modalEl.innerHTML) modalEl.innerHTML = ''; else close(); return; }
+  if (e.key === 'Escape') { if (Paychecks.escape() || Office.escape()) return; if (modalEl.innerHTML) modalEl.innerHTML = ''; else close(); return; }
   if (S.view === 'atmCards' || S.view === 'atm') Atm.key(e);
 });
 
@@ -846,7 +849,10 @@ window.addEventListener('message', (e) => {
   Cards.reset();
   Paychecks.reset();
   Atm.reset();
+  Office.reset();
+  S.brand = m.brand || S.brand;
   S.form = {}; S.members = {}; S.city = null; S.payroll = {}; S.q = ''; S.sq = ''; S.sfilter = 'all'; S.filter = 'all'; S.acctFilter = 'all'; S.fromSociety = false; S.acct = null;
+  if (Office.message(m)) return;
   if (m.action === 'open') { S.data = m.data; S.view = m.data && m.data.atm ? 'atm' : 'bank'; S.tab = 'overview'; }
   else if (m.action === 'openAtm') { S.atm = m.data; S.view = 'atmCards'; S.data = { bankName: (m.data && m.data.bankName) || Brand.name }; }
   else if (m.action === 'openSociety') { S.soc = m.data; S.access = {}; S.view = 'society'; S.socTab = (m.data && m.data.openTab) || 'funds'; S.data = S.data || { bankName: Brand.name }; }
@@ -860,6 +866,8 @@ const Mock = {
   post(name, body) {
     const now = Math.floor(Date.now() / 1000), h = 3600, d = 86400;
     if (name === 'close') return { ok: true };
+    const gov = Mock.gov.post(name, body); // governor.js
+    if (gov !== undefined) return gov;
     if (name === 'city') return { cityLabel: 'City of Los Santos', cityBalance: 1284500, cityIn: 96210, cityOut: 74000, economyOn: true, rates: { income: 7, sales: 6, transfer: 1, business: 10 },
       taxes: [{ kind: 'income', total: 41200 }, { kind: 'sales', total: 30110 }, { kind: 'business', total: 14900 }, { kind: 'transfer', total: 2100 }],
       recent: [{ title: 'City', message: 'Budget · ambulance', amount: 28000, type: 'withdraw', time: now - 5 * h }, { title: 'City', message: 'income tax', amount: 144, type: 'deposit', time: now - h }],
@@ -891,7 +899,7 @@ const Mock = {
       payOptions: { sign: Mock.sign !== false, choice: true, mode: 'collect' },
       economy: { on: true, transferRate: 1, transferCap: 5000, incomeRate: 12, cardFee: 150, atmFee: 2 }, cardFee: 150,
       categories: { fuel: 'Fuel', pharmacy: 'Pharmacy', hardware: 'Hardware', food: 'Food', mechanic: 'Mechanic', any: 'Anything legal' },
-      savings: { rate: 1.5, maxBalance: 250000, maxInterest: 5000 }, government: true, bossOf: [{ job: 'ambulance', label: 'Los Santos EMS' }],
+      savings: { rate: 1.5, maxBalance: 250000, maxInterest: 5000 }, government: true, office: true, taxes: [{ name: 'Income tax', rate: 7 }, { name: 'Sales tax', rate: 6 }, { name: 'Business tax', rate: 10 }, { name: 'Transfer fee', rate: 1 }], bossOf: [{ job: 'ambulance', label: 'Los Santos EMS' }],
       accounts: [
         { id: 'ABC12345', number: 'ABC12345', name: 'Alex Rivera', kind: 'personal', role: 'owner', balance: 18452, canDeposit: true, canWithdraw: true, transactions: [
           tx('Paycheck', 'Los Santos EMS · stub #2291 · $144 tax', 1056, 'deposit', 2 * h, 'paycheck'), tx('24/7 Supermarket', 'Card ·· 4821', 64, 'withdraw', 3 * h, 'card'),
@@ -934,9 +942,9 @@ const Mock = {
 };
 
 if (!IN_GAME) {
-  // preview in a normal browser: ?view=atm | society | city | first (never had a card); &look=police for another department card
+  // preview in a normal browser: ?view=atm | society | city | gov | desk | first (never had a card); &look=police for another department card
   const v = new URLSearchParams(location.search).get('view');
   Mock.first = v === 'first';
-  window.addEventListener('load', () => window.postMessage(v === 'atm' ? { action: 'openAtm', data: Mock.atm() } : v === 'society' ? { action: 'openSociety', data: Mock.soc() } : v === 'city' ? { action: 'openCity', data: Mock.post('city') } : { action: 'open', data: Mock.data() }, '*'));
+  window.addEventListener('load', () => window.postMessage(v === 'atm' ? { action: 'openAtm', data: Mock.atm() } : v === 'society' ? { action: 'openSociety', data: Mock.soc() } : v === 'city' ? { action: 'openCity', data: Mock.post('city') } : v === 'gov' ? { action: 'openOffice', data: Mock.gov.office() } : v === 'desk' ? { action: 'openDesk', data: Mock.gov.desk() } : { action: 'open', data: Mock.data() }, '*'));
   if (v === 'atm' || v === 'society' || v === 'city') S.data = Mock.data();
 }

@@ -169,7 +169,8 @@ function Bills.payOwn(src, id)
         MySQL.update.await('UPDATE blaze_bank_bills SET status = ?, paid_at = NULL WHERE id = ?', { 'open', b.id })
         return false, ('You need %s in the bank.'):format(money(b.amount))
     end
-    if not Bank.putInto(nil, b.account, b.amount, 'bill #' .. b.id) then
+    local tax = Gov and Gov.billTax(b.account, b.amount) or 0 -- business tax: the business gets the rest
+    if not Bank.putInto(nil, b.account, b.amount - tax, 'bill #' .. b.id) then
         AddMoney(P, b.amount, 'bank', 'bill refund')
         MySQL.update.await('UPDATE blaze_bank_bills SET status = ?, paid_at = NULL WHERE id = ?', { 'open', b.id })
         return false, 'The business account could not take the payment.'
@@ -178,7 +179,8 @@ function Bills.payOwn(src, id)
     local payerName = GetCharacterName(P)
     local label = b.account_label or b.account
     Bank.transaction(cid, ('Bill · %s'):format(label), b.amount, ('Bill #%d · %s'):format(b.id, b.reason or ''), payerName, label, 'withdraw', nil, 'bill')
-    Bank.transaction(b.account, ('Bill paid · %s'):format(payerName), b.amount, ('Bill #%d · %s'):format(b.id, b.reason or ''), payerName, label, 'deposit', nil, 'bill')
+    Bank.transaction(b.account, ('Bill paid · %s'):format(payerName), b.amount - tax, ('Bill #%d · %s%s'):format(b.id, b.reason or '', tax > 0 and (' · %s business tax taken from %s'):format(money(tax), money(b.amount)) or ''), payerName, label, 'deposit', nil, 'bill')
+    if tax > 0 then Econ.collect('business', b.amount, tax, b.account) end
     if Bank.accounts[b.account] and Bank.societyLog then Bank.societyLog(b.account, cid, payerName, 'bill', b.amount, ('Bill #%d · %s'):format(b.id, b.reason or '')) end
     local issuer = b.issuer and GetPlayerObjectFromID(b.issuer)
     if issuer then Notify(GetSource(issuer), { description = ('%s paid bill #%d (%s).'):format(payerName, b.id, money(b.amount)), type = 'success' }) end

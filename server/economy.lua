@@ -1,11 +1,11 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
--- Blaze Economy (optional). When it runs:
+-- Taxes come from the Governor's Office (server/governor.lua). Blaze Economy is optional; when it runs, it sets them instead:
 --   * transfer fee   : its 'transfer' tax rate on transfers to other people (capped), paid to the city account
 --   * income tax     : on payroll runs and bonuses (automatic paychecks are taxed by Blaze Economy itself)
 --   * fees           : card and ATM fees follow its anchor pay (GetPrice 'bank_card' / 'bank_atm_fee')
 --   * hourly rate    : payroll uses its paycheck interval
 --   * money log      : savings interest shows in its money log (player money changes it already sees)
--- Without it, everything falls back to config.lua.
+-- Without it, prices come from config.lua.
 Econ = {}
 local E = Config.economy or {}
 
@@ -18,8 +18,11 @@ local function call(fn, ...)
     if ok then return a, b end
 end
 
---- Tax rate in % (0 when Blaze Economy is off)
-function Econ.rate(kind) return tonumber(call('GetTaxRate', kind)) or 0 end
+--- Tax rate in %: Blaze Economy's, else what the governor set
+function Econ.rate(kind)
+    if Econ.on() then return tonumber(call('GetTaxRate', kind)) or 0 end
+    return Gov and Gov.rate(kind) or 0
+end
 
 --- Tax on an amount at a kind's rate
 function Econ.tax(amount, kind)
@@ -28,9 +31,10 @@ function Econ.tax(amount, kind)
     return math.floor(amount * r / 100 + 0.5)
 end
 
---- Send collected tax to the city account (logged by Blaze Economy)
+--- Send collected tax to the state treasury
 function Econ.collect(kind, base, tax, note)
-    if (tax or 0) <= 0 or not Econ.on() then return end
+    if (tax or 0) <= 0 then return end
+    if not Econ.on() then return Gov and Gov.collect(kind, base, tax, note) end
     pcall(function() exports.blaze_economy:CollectTax(kind, base, tax, note) end)
 end
 

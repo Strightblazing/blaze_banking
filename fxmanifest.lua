@@ -34,12 +34,14 @@ server_scripts {
     'server/cards.lua',    -- cards, ATM, department cards
     'server/paystubs.lua',
     'server/society.lua',  -- boss screen, payroll, bonuses, city view
+    'server/governor.lua', -- Governor's Office: taxes, budgets, fund requests
     'server/extras.lua',   -- savings, repeating transfers
     'server/collect.lua',  -- collect paychecks at the bank (per job)
     'server/prices.lua',   -- price lists for /bill (bosses change theirs in game)
     'server/bills.lua',    -- our own bills (/bill, /bills) + bs_billing
-    'server/locations.lua', -- ATMs and branches placed with /bankadmin
+    'server/locations.lua', -- ATMs, branches and request pads placed with /bankadmin
     'server/wallet.lua',   -- wallet item (Config.wallet)
+    'server/jobs.lua',     -- jobs added with /bankadmin
     'server/reset.lua',    -- /bankreset (admins)
     'server/admin.lua',    -- /bankadmin: players, department accounts, checks
     'server/version.lua',  -- startup banner + version check
@@ -49,6 +51,7 @@ client_scripts {
     'client/framework.lua',
     'client/portraits.lua', -- faces on the banknotes
     'client/main.lua',
+    'client/governor.lua', -- Governor's Office and its request pad
     'client/bills.lua',
     'client/creator.lua',
     'client/admin.lua',    -- /bankadmin menus
@@ -66,6 +69,7 @@ files {
     'web/paychecks.js',
     'web/faces.js',
     'web/atm.js',
+    'web/governor.js',
     'locales/*.json',
 }
 

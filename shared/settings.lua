@@ -7,6 +7,8 @@ Settings = { ready = false, changed = {} }
 local LOOKS = { { value = 'ems', label = 'EMS' }, { value = 'police', label = 'Police' }, { value = 'fire', label = 'Fire' }, { value = 'mechanic', label = 'Mechanic' }, { value = 'city', label = 'City' } }
 local PAY = { { value = 'deposit', label = 'Direct deposit' }, { value = 'collect', label = 'Collect at the bank' } }
 Settings.looks = LOOKS
+--- Props for the governor's request pad (/bankadmin > Banking creator)
+Settings.deskProps = { { value = 'prop_cs_tablet', label = 'Tablet' }, { value = 'prop_notepad_01', label = 'Notepad' }, { value = 'prop_laptop_01a', label = 'Laptop' }, { value = 'prop_cd_folder_pile1', label = 'Pile of folders' } }
 
 local function banks()
     local out = {}
@@ -70,7 +72,7 @@ Settings.sections = {
         num('payroll.maxPerPerson', 'Most one payroll line can pay', 1, 10000000, '$'),
         num('payroll.maxBonus', 'Biggest bonus', 1, 10000000, '$'),
         num('payroll.paychecksPerHour', 'Paychecks per hour', 1, 60, 'x', 'Sets the hourly rate in payroll (every 10 minutes = 6)'),
-        on('payroll.tax', 'Income tax on payroll', 'Needs Blaze Economy'),
+        on('payroll.tax', 'Income tax on payroll', 'At the governor\'s rate'),
         num('society.lowBalanceWarn', 'Warn the boss below', 0, 100000000, '$'),
         on('society.defaultAccess.view', 'Staff see the balance', 'Until the boss changes it for a rank'),
         on('society.defaultAccess.deposit', 'Staff can deposit', 'Until the boss changes it for a rank'),
@@ -121,13 +123,44 @@ Settings.sections = {
         field('text', 'cards.stolenAlert.title', 'Title', nil, { max = 48 }),
     } },
     { id = 'city', label = 'Government and taxes', icon = 'landmark', fields = {
-        on('government.enabled', 'City books', 'A read-only page for the government jobs'),
-        field('map', 'government.jobs', 'Jobs that see it', 'With the lowest grade', { key = 'job', value = { type = 'int', label = 'Lowest grade', min = 0, max = 100 } }),
-        field('joblist', 'government.departments', 'Departments shown first', nil),
-        field('text', 'government.cityAccount', 'City account', 'The account the taxes go to', { max = 50, ident = true }),
+        on('government.enabled', 'Government', 'Off: no office, no taxes, no city books'),
+        field('map', 'government.jobs', 'Government jobs', 'With the lowest grade that gets in', { key = 'job', value = { type = 'int', label = 'Lowest grade', min = 0, max = 100 } }),
+        field('joblist', 'government.departments', 'Departments', 'Can get a daily share of the taxes'),
+        field('text', 'government.cityAccount', 'Treasury account', 'The account the taxes go to', { max = 50, ident = true, restart = true }),
+        field('text', 'government.cityLabel', 'Treasury name', nil, { max = 40, restart = true }),
+        field('text', 'government.stateLabel', 'State name', 'On the office\'s papers', { max = 40 }),
+        on('government.salesTax', 'Sales tax', 'On things bought in shops'),
+        on('government.billTax', 'Business tax on bills', 'Departments don\'t pay it'),
+        on('government.weeklyTax', 'Vehicle and property tax', 'Once a week, Qbox only'),
+        field('select', 'government.weeklyDay', 'Day of the weekly taxes', nil, { options = { { value = 0, label = 'Sunday' }, { value = 1, label = 'Monday' }, { value = 2, label = 'Tuesday' }, { value = 3, label = 'Wednesday' }, { value = 4, label = 'Thursday' }, { value = 5, label = 'Friday' }, { value = 6, label = 'Saturday' } } }),
+        num('government.weeklyHour', 'Hour of the weekly taxes', 0, 23, 'o\'clock'),
+        num('government.weeklySkipInactive', 'Skip people away for', 1, 365, 'days', 'They don\'t pay the weekly taxes'),
+        field('jobs', 'government.taxExempt', 'Jobs without income tax', nil, { nilable = true, none = 'None' }),
+        num('government.rateMax.income', 'Highest income tax', 0, 100, '%', 'The governor can\'t go above this'),
+        num('government.rateMax.sales', 'Highest sales tax', 0, 100, '%'),
+        num('government.rateMax.business', 'Highest business tax', 0, 100, '%'),
+        num('government.rateMax.transfer', 'Highest transfer fee', 0, 100, '%'),
+        num('government.rateMax.vehicle', 'Highest vehicle tax', 0, 100, '%', 'Per week, on the value'),
+        num('government.rateMax.property', 'Highest property tax', 0, 100, '%', 'Per week, on the value'),
         on('economy.enabled', 'Use Blaze Economy', 'While it runs: tax rates, card and ATM fees'),
         on('economy.transferFee', 'Transfer fee', 'On money sent to other people'),
         num('economy.transferCap', 'Most one transfer fee can be', 0, 1000000, '$'),
+    } },
+    { id = 'office', label = 'Governor\'s Office', icon = 'building-flag', fields = {
+        on('government.office.enabled', 'Governor\'s Office', 'Off: only the read-only City books'),
+        on('government.office.taxes', 'Change tax rates', 'Off: no taxes from the bank at all'),
+        num('government.office.rateHours', 'Hours between tax changes', 0, 720, 'hours', '0 = any time'),
+        on('government.office.budgets', 'Daily department budgets', 'A share of the taxes for each department'),
+        num('government.office.budgetHour', 'Budgets are paid at', 0, 23, 'o\'clock'),
+        on('government.office.send', 'Send money to departments'),
+        on('government.office.requests', 'Fund requests', 'Bosses ask on the pad in the office'),
+        num('government.office.maxRequest', 'Biggest request', 1, 100000000, '$'),
+        on('government.office.autoApprove', 'Approve small requests by themselves', 'The governor picks up to how much'),
+        on('government.office.approvalForm', 'Approval form item', 'The signed paper, for whoever asked'),
+        on('government.office.announcements', 'Announcements', 'Everyone online sees them'),
+        num('government.office.announceMinutes', 'Minutes between announcements', 0, 1440, 'min'),
+        on('government.office.money', 'City money page', 'Departments, businesses and jobs'),
+        on('government.office.publicRates', 'Tax rates in the bank app', 'The governor can still hide them'),
     } },
     { id = 'logs', label = 'Logs', icon = 'clipboard-list', fields = {
         on('logs.enabled', 'Logs', 'Discord needs blaze_banking_webhook in server.cfg'),
@@ -136,13 +169,15 @@ Settings.sections = {
         num('logs.bigAmount', 'Large amount', 0, 1000000000, '$', 'Gets its own line, also from other scripts. 0 = off'),
         on('logs.events.cash', 'Deposits and withdrawals'), on('logs.events.transfer', 'Transfers'), on('logs.events.paycheck', 'Collected paychecks'),
         on('logs.events.card', 'Cards'), on('logs.events.security', 'Lost, stolen and locked cards'), on('logs.events.bill', 'Bills'),
-        on('logs.events.society', 'Department: payroll, cards, ranks'), on('logs.events.account', 'Shared and savings accounts'), on('logs.events.prices', 'Price lists'),
+        on('logs.events.society', 'Department: payroll, cards, ranks'), on('logs.events.account', 'Shared and savings accounts'), on('logs.events.prices', 'Price lists'), on('logs.events.government', 'Governor\'s Office'),
         on('logs.events.big', 'Large amounts'), on('logs.events.admin', 'What admins change'),
     } },
     { id = 'names', label = 'Commands and item names', icon = 'terminal', fields = {
         field('command', 'bills.command', 'Send a bill', nil, { restart = true }),
         field('command', 'bills.payCommand', 'Your open bills', nil, { restart = true }),
         field('command', 'society.command', 'Department account', 'Empty = no command', { restart = true, optional = true }),
+        field('command', 'government.office.command', 'Governor\'s Office', 'Empty = no command', { restart = true, optional = true }),
+        field('item', 'government.office.formItem', 'Approval form item', nil),
         field('item', 'cards.personalItem', 'Bank card item', nil, { restart = true }),
         field('item', 'cards.deptItem', 'Department card item', nil, { restart = true }),
         field('item', 'paystubs.printItem', 'Pay stub item', 'Empty = no print button', { restart = true, optional = true }),

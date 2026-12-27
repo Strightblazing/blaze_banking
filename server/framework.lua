@@ -65,6 +65,32 @@ function ItemExists(name)
     return ok and item ~= nil and item ~= false
 end
 
+--- A job made in /bankadmin (server/jobs.lua). Lives in the framework's memory; its job file isn't touched
+function AddFrameworkJob(name, job)
+    local ok, res
+    if Framework == 'qbx' then
+        ok, res = pcall(function() return exports.qbx_core:CreateJob(name, job, false) end)
+        if ok and res then Jobs = exports.qbx_core:GetJobs() end
+    elseif Framework == 'qb' then
+        local grades = {}
+        for k, g in pairs(job.grades) do grades[tostring(k)] = g end
+        job.grades = grades
+        ok, res = pcall(function() return exports['qb-core']:AddJob(name, job) end)
+        if ok and res then Jobs[name] = job end
+    elseif Framework == 'esx' then
+        local grades = {}
+        for k, g in pairs(job.grades) do grades[#grades + 1] = { grade = k, name = g.isboss and 'boss' or 'rank' .. k, label = g.name, salary = g.payment, skin_male = {}, skin_female = {} } end
+        ok = pcall(function() ESX.CreateJob(name, job.label, grades) end)
+        if ok then ESX.RefreshJobs() Jobs = ESX.GetJobs() res = Jobs[name] ~= nil end
+    end
+    return ok and res and Jobs[name] ~= nil or false
+end
+
+function RemoveFrameworkJob(name)
+    if Framework == 'qbx' then pcall(function() exports.qbx_core:RemoveJob(name, false) end) Jobs = exports.qbx_core:GetJobs()
+    elseif Framework == 'qb' then pcall(function() exports['qb-core']:RemoveJob(name) end) Jobs[name] = nil end
+end
+
 --- 'leo', 'ems', 'mechanic', ... (Qbox / QBCore)
 function GetJobType(job)
     local j = Jobs and Jobs[job]

@@ -17,6 +17,8 @@ local function send(action, data)
     SendNUIMessage({ action = action, data = data, brand = Config.brand })
 end
 
+BankFocus, BankSend = focus, send -- client/governor.lua
+
 --- Open the app. kind: 'bank' (branch index) or 'atm'
 local function openApp(kind, index)
     if kind == 'atm' then TakePortraits() end -- client/portraits.lua
@@ -124,10 +126,11 @@ end
 RegisterNetEvent('blaze_banking:client:openSociety', openSociety)
 exports('OpenSociety', openSociety)
 
+--- The Governor's Office; the read-only City books when the office is turned off
 local function openCity()
-    if isOpen then return end
+    if isOpen or OpenOffice() then return end
     local d = lib.callback.await('blaze_banking:server:city', false)
-    if not d then return lib.notify({ title = Config.bankName, description = 'Only the mayor\'s office can see the city books.', type = 'error' }) end
+    if not d then return lib.notify({ title = Config.bankName, description = 'Only the governor\'s and mayor\'s offices can open this.', type = 'error' }) end
     focus(true)
     send('openCity', d)
 end
@@ -135,7 +138,8 @@ RegisterNetEvent('blaze_banking:client:openCity', openCity)
 exports('OpenCity', openCity)
 RegisterCommand('citybooks', openCity, false)
 
-exports('IsOpen', function() return isOpen end)
+function BankIsOpen() return isOpen end
+exports('IsOpen', BankIsOpen)
 
 RegisterNetEvent('blaze_banking:client:payStub', function(s)
     local title = ({ paycheck = 'Paycheck', payroll = 'Payroll', bonus = 'Bonus' })[s.kind] or 'Pay'
@@ -158,7 +162,7 @@ end)
 ---------------------------------------------------------------------------
 local pedSpawned = false
 local blips, points = {}, {}
-BankPlaced = { atms = {}, branches = {} } -- from /bankadmin (server/locations.lua)
+BankPlaced = { atms = {}, branches = {}, desks = {} } -- from /bankadmin (server/locations.lua)
 
 local function addBlip(coords, label)
     local blip = AddBlipForCoord(coords.x, coords.y, coords.z)
@@ -201,7 +205,7 @@ local function spawnBranch(id, b)
     if b.blip ~= false then addBlip(coords, b.label) end
 end
 
---- A placed ATM prop (its model is in Config.atm.models, so "Use ATM" works on it like any map ATM)
+--- A placed prop: an ATM (its model is in Config.atm.models, so "Use ATM" works on it like any map ATM) or a request pad
 local function spawnAtm(a)
     local coords = vector3(a.x, a.y, a.z)
     local point = lib.points.new({ coords = coords, distance = 80, model = joaat(a.model) })
@@ -211,8 +215,10 @@ local function spawnAtm(a)
         SetEntityHeading(self.obj, a.h + 0.0)
         FreezeEntityPosition(self.obj, true)
         SetModelAsNoLongerNeeded(self.model)
+        if a.kind == 'desk' then DeskTargets(self.obj) end
     end
     function point:onExit()
+        if a.kind == 'desk' and self.obj then exports.ox_target:removeLocalEntity(self.obj, { 'blaze_banking_desk', 'blaze_banking_office' }) end
         if self.obj and DoesEntityExist(self.obj) then DeleteEntity(self.obj) end
         self.obj = nil
     end
@@ -239,6 +245,7 @@ function CreatePeds()
         spawnBranch(b.id, { model = b.model, coords = vector4(b.x, b.y, b.z, b.h), label = b.label, createAccounts = b.createAccounts, blip = b.blip })
     end
     for _, a in ipairs(BankPlaced.atms or {}) do spawnAtm(a) end
+    if Config.government.enabled ~= false and Config.government.office.enabled ~= false then for _, a in ipairs(BankPlaced.desks or {}) do spawnAtm(a) end end
     pedSpawned = true
 end
 
@@ -255,7 +262,7 @@ end
 
 -- placed locations changed (creator saved or deleted something)
 RegisterNetEvent('blaze_banking:client:locations', function(d)
-    BankPlaced = d or { atms = {}, branches = {} }
+    BankPlaced = d or { atms = {}, branches = {}, desks = {} }
     RefreshBranches()
 end)
 

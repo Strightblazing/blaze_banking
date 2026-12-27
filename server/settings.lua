@@ -77,8 +77,12 @@ function Settings.save(src, changes, note)
         if f.atMost and v > value(f.atMost) then return false, ('%s can\'t be more than "%s" (%s).'):format(f.label, Settings.field(f.atMost).label, value(f.atMost)) end
         if f.atLeast and v < value(f.atLeast) then return false, ('%s can\'t be less than "%s" (%s).'):format(f.label, Settings.field(f.atLeast).label, value(f.atLeast)) end
     end
-    local a, b, c = value('bills.command'), value('bills.payCommand'), value('society.command')
-    if a == b or a == c or b == c then return false, 'Two commands can\'t have the same name.' end
+    local used = {}
+    for _, path in ipairs({ 'bills.command', 'bills.payCommand', 'society.command', 'government.office.command' }) do
+        local cmd = value(path)
+        if cmd and used[cmd] then return false, 'Two commands can\'t have the same name.' end
+        if cmd then used[cmd] = true end
+    end
 
     local name, now, queries = who(src):sub(1, 96), os.time(), {}
     for _, path in ipairs(order) do

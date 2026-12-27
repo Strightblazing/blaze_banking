@@ -180,6 +180,9 @@ Actions.payMode = function(src, data)
     return true, data.mode == 'collect' and 'Your paychecks now wait at the bank for you.' or 'Your paychecks now go straight into your account.'
 end
 
+--- A character's saved signature: strokes, 'type' (the name in handwriting) or nil
+function Collect.signature(cid) return cid and prefOf(cid).signature or nil end
+
 --- Checks a drawn signature: up to 40 lines and 1300 points on the 560 x 190 pad
 function Collect.cleanSignature(v)
     if v == 'type' then return v end
@@ -200,15 +203,20 @@ function Collect.cleanSignature(v)
     return out
 end
 
-Actions.saveSignature = function(src, data)
+local function saveSignature(src, data)
     local cid = Bank.cidOf(src)
-    local sig = C.sign ~= false and Collect.cleanSignature(data.sig)
+    local sig = type(data) == 'table' and Collect.cleanSignature(data.sig)
     if not cid or not sig then return false, 'That signature could not be saved.' end
     local p = prefOf(cid)
     MySQL.insert.await('INSERT INTO blaze_bank_prefs (citizenid, signature) VALUES (?, ?) ON DUPLICATE KEY UPDATE signature = VALUES(signature)', { cid, json.encode(sig) })
     p.signature = sig
     return true
 end
+Actions.saveSignature = function(src, data)
+    if C.sign == false then return false, 'That signature could not be saved.' end
+    return saveSignature(src, data)
+end
+lib.callback.register('blaze_banking:server:signature', function(src, sig) return saveSignature(src, { sig = sig }) == true end) -- the governor's office and its pad
 
 ---------------------------------------------------------------------------
 -- Society screen + Blaze Boss Menu

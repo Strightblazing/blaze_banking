@@ -52,7 +52,7 @@ window.Paychecks = (() => {
         if (k === 'clear') { ks = []; ink(); return; }
         if (k === 'no') { end(false); return; }
         sig = k === 'type' ? 'type' : ks;
-        post('action', { name: 'saveSignature', data: { sig } });
+        post('signature', { sig });
         end(true);
       };
     });
@@ -167,7 +167,7 @@ window.Paychecks = (() => {
     shut();
   }
   return {
-    open, close: shut, reset: () => { shut(); sig = null; },
+    open, sign, art, useSign: (v) => { sig = v || sig; }, close: shut, reset: () => { shut(); sig = null; },
     escape: () => { if (shutPad) { shutPad(); return true; } if (box) { shut(); return true; } return false; },
     newSign: async () => { if (await pad()) toast('Signature saved.'); },
   };

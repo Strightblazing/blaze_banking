@@ -1,7 +1,7 @@
 # Blaze Banking
 
 A fork of [Renewed-Banking](https://github.com/Renewed-Scripts/Renewed-Banking) for Qbox with a new app, physical bank cards,
-department-issue cards, pay stubs, payroll from the boss menu, savings, bills, repeating transfers and a read-only city view.
+department-issue cards, pay stubs, payroll from the boss menu, savings, bills, repeating transfers and a Governor's Office that runs the taxes.
 
 It replaces Renewed-Banking. It uses the same tables and answers the same exports, so the scripts that use Renewed-Banking
 keep working unchanged.
@@ -26,8 +26,9 @@ versions must use the same license. See [NOTICE.md](NOTICE.md) for credit.
 | **Repeating transfers** | Daily or weekly; they run while the player is offline and pause after 3 failures. |
 | **Bills** | `/bill` opens the billing menu: send a bill with several lines from your job's price list or your own, a note and a due date; pay yours (one or all); see the bills you sent; and, for bosses, the business's bills (open, overdue, paid this week, who billed what) with Remind and Cancel. `/bills` goes straight to yours. The app's Bills tab and the society screen show the same, with a detail sheet for each bill. |
 | **Wallet** | A `blaze_wallet` item that holds only the items in `Config.wallet.items` (cards, cash, ID by default). Cards inside it still work. New characters get one. |
-| **Bank setup** | `/bankadmin` (admins): change every setting in game, place, move and delete ATMs and branches with a live preview, set price lists, and look after players and department accounts. |
-| **City books** | Read only, for the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
+| **Bank setup** | `/bankadmin` (admins): change every setting in game, place, move and delete ATMs and branches with a live preview, add jobs with their own account, set price lists, and look after players and department accounts. **Almost every feature can be turned on or off here.** |
+| **Governor's Office** | `/governor`: set tax rates, share taxes with the departments, approve funding requests, send money, make announcements and see how the city is doing. See [Governor's Office](#governors-office). |
+| **City books** | Read only, when the office is turned off. For the jobs in `Config.government.jobs` (mayor, governor): city balance, tax collected by kind, each department's balance, payroll and card spend. `/citybooks`. |
 
 ## Requirements
 
@@ -42,8 +43,8 @@ That's all. Everything else is optional and found on its own:
 
 | Optional | Adds | Without it |
 |---|---|---|
-| [ox_inventory](https://github.com/overextended/ox_inventory) + the items below | Bank and department cards, the wallet, printed pay stubs | ATMs open your own account with no card or PIN. Each item you leave out only turns off its own feature. |
-| Blaze Economy | Taxes, fees that follow the economy | Prices from `config.lua`, no tax |
+| [ox_inventory](https://github.com/overextended/ox_inventory) + the items below | Bank and department cards, the wallet, printed pay stubs and approval forms | ATMs open your own account with no card or PIN. Each item you leave out only turns off its own feature. |
+| Blaze Economy | Its own taxes, fees that follow the economy | The governor sets the taxes, prices from `config.lua` |
 | Blaze Boss Menu | Banking pages in the boss menu | `/society` |
 | Blaze Medical, Blaze Fuel | Billing and department cards there | Nothing missing in the bank |
 
@@ -53,7 +54,7 @@ That's all. Everything else is optional and found on its own:
    tells you in the console if both run.
 2. Put `blaze_banking` in your resources and `ensure blaze_banking` after your framework, `ox_lib`, `oxmysql`, `ox_target` and (if you use it)
    `ox_inventory`.
-3. Optional, for cards, the wallet and printed stubs: add the items to `ox_inventory/data/items.lua`:
+3. Optional, for cards, the wallet, printed stubs and approval forms: add the items to `ox_inventory/data/items.lua`:
 
 ```lua
 	['blaze_bankcard'] = {
@@ -76,13 +77,18 @@ That's all. Everything else is optional and found on its own:
 		description = 'A printed pay stub.',
 		client = { image = 'blaze_paystub.png' },
 	},
+	['blaze_approval'] = {
+		label = 'Funding approval', weight = 2, stack = false, close = true, consume = 0,
+		description = 'A signed approval from the governor. Use it to read it.',
+		client = { image = 'blaze_approval.png', export = 'blaze_banking.useApproval' },
+	},
 ```
 
 Copy the images in `install/` into `ox_inventory/web/images/`. They are from Samuel's Development's free item image library, https://fivem.samueldev.shop/images (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Keep this credit if you share it.
 
 The tables are created on start. Renewed-Banking's accounts, balances and transactions carry over.
 
-4. For the City books, add `mayor` and / or `governor` jobs in qbx_core (or change `Config.government.jobs`).
+4. For the Governor's Office, add `mayor` and / or `governor` jobs in qbx_core (or change `Config.government.jobs`).
 
 ## Paychecks
 
@@ -90,7 +96,7 @@ qbx_core's `sendPaycheck` (in `qbx_core/config/server.lua`) decides who pays:
 
 - **With Blaze Economy:** keep `exports.blaze_economy:PayPaycheck(player, payment)`. It takes income tax and, when
   Blaze Banking runs, writes the pay stub.
-- **Without it:** use `exports.blaze_banking:PayPaycheck(player, payment)`. It pays the bank and writes the stub.
+- **Without it:** use `exports.blaze_banking:PayPaycheck(player, payment)`. It takes the governor's income tax, pays the bank and writes the stub.
 
 **Collect at the bank:** each job's boss picks how automatic paychecks arrive: **Direct deposit** (straight into the
 bank) or **Collect at the bank** (they wait at any bank branch). Players see "Paychecks waiting" at the top of the bank
@@ -100,9 +106,29 @@ bank. `Config.paychecks` sets the default for jobs whose boss hasn't picked, and
 Players can pick for themselves on the Pay stubs page (`playerChoice`). Collecting opens an envelope with a paper check per
 paycheck; `sign` turns signing the back on or off, and `memo` / `memos` set what the check says it's for.
 
+## Governor's Office
+
+For the jobs in `Config.government.jobs` (`mayor` and `governor` by default). Open it with `/governor` or from the bank app.
+The highest rank can do everything and picks what each lower rank may do (Office access).
+
+- **Tax rates:** income, sales, business, transfer, vehicle and property. Every rate starts at **0%**, so nobody pays until the governor signs
+  the first Tax Order. `rateMax` is the highest they can go, and rates can change once per `rateHours`. Taxes go to the treasury account.
+- **Departments:** each one in `departments` gets a share of the taxes every day at `budgetHour`. The governor can also send money directly.
+- **Fund requests:** department bosses ask for money on a pad, with an amount, what it's for and why. Place the pad with `/bankadmin` >
+  **Banking creator**. The governor approves all or part of it, or denies it with a note. An approval pays the department and gives the boss a
+  signed form (`blaze_approval`) to keep and read. Small requests can be approved by themselves.
+- **Dashboard, City money, Announcements and Records:** money in and out, how long each department's money lasts, what businesses earn, jobs people
+  do, messages to the whole city, and every decision with who made it.
+
+**Turn any part off** in `/bankadmin` > Settings > Governor's Office and Government and taxes. With the office off, the read-only City books are back.
+
+How each tax is taken: income on paychecks, payroll and bonuses (jobs in `taxExempt` don't pay); business when a bill to a business is paid
+(departments don't pay it); transfer when money goes to someone else; sales at ox_inventory shops, and in shops that call `AddTax`; vehicle and
+property once a week from the bank (Qbox only), never more than someone has.
+
 ## Blaze Economy
 
-Optional. When [Blaze Economy](https://github.com/Strightblazing/blaze_economy) runs:
+Optional. It has its own taxes, so while it runs the governor's rates and daily budgets are read only. When [Blaze Economy](https://github.com/Strightblazing/blaze_economy) runs:
 
 - transfers to other people pay its `transfer` tax rate (up to `transferCap`) to the city account; your own accounts are free
 - payroll runs and bonuses take its `income` tax; automatic paychecks are taxed by Blaze Economy itself
@@ -152,6 +178,16 @@ local ok, msg = exports.blaze_banking:SetPaycheckMode(bossSource, 'ambulance', '
 local w = exports.blaze_banking:GetWaitingPay(citizenid)                 -- { count, total, oldest }
 ```
 
+Taxes (server):
+
+```lua
+local rate = exports.blaze_banking:GetTaxRate('sales')                   -- income, sales, business, transfer, vehicle, property
+-- Charge a player tax on top of a price they paid. Returns what was taken.
+local tax = exports.blaze_banking:AddTax(source, price, 'sales', nil, 'Clothing store')
+-- You already took the tax yourself: put it in the treasury
+exports.blaze_banking:CollectTax('sales', price, tax, 'Clothing store')
+```
+
 Bills (server):
 
 ```lua
@@ -198,23 +234,29 @@ you can spend it (remove `'money'` from the list if you don't want that).
 
 ## Bank setup in game
 
+**Almost everything can be turned on or off in `/bankadmin`**, with no files to edit: cards, PINs, bills, paychecks and signing, savings, taxes and each part
+of the Governor's Office, ATM sounds, police alerts, logs and more.
+
 `/bankadmin` (ace group in `Config.admin.group`, `group.admin` by default) sets up the whole bank with ox_lib menus:
 
 - **Setup check:** missing items, scripts that aren't running, jobs that don't exist.
 - **Quick setup:** the main choices on one form.
 - **Settings:** everything from `config.lua`, with a search. Changes work at once for everyone and are saved in the database;
   command and item names need a restart. A changed setting wins over `config.lua` until you put it back (one page or all of them).
-- **ATMs and branches**, also the branches from `config.lua` (move, change or turn off), and **price lists** for every job.
+- **Banking creator:** place ATMs, branches and the governor's request pads, also the branches from `config.lua` (move, change or turn off), and **price lists** for every job.
+- **Add a job** (Jobs and department accounts): pick a job you have, or make a brand new one with its ranks and pay. It gets a society account, and you
+  choose if it's a state department, can send bills, how it's paid, its card artwork and starting money. New jobs come back after every restart.
+  They're kept in the database, so your framework's job file isn't touched. A job made here can be removed here.
 - **Players** (online and offline) and **department accounts:** balance, history, cards, put money in or take it out with a reason, freeze.
   A frozen account can receive money, but nothing can be withdrawn, transferred, paid as payroll or charged to a department card.
 - **Overview** of the money on the server, an **admin history** of who changed what, and copying your settings to another server.
 
 Who counts as an admin (`Config.admin`), the admin command names, the list of banks and the ATM props of the base game stay in `config.lua`.
 
-## Placing ATMs and branches
+## Banking creator
 
-`/bankadmin` > **ATMs and branches** opens a menu with **ATMs** and
-**Bank branches**. Pick **Place**, aim where it goes and press **E**. Scroll rotates (Shift for 1° steps), PgUp / PgDn
+`/bankadmin` > **Banking creator** opens a menu with **ATMs**,
+**Bank branches** and the **governor's request pads**. Pick **Place**, aim where it goes and press **E**. Scroll rotates (Shift for 1° steps), PgUp / PgDn
 change the height, Backspace cancels. Each placed one can be teleported to, moved, edited or deleted. Placed ATMs use
 the models in `Config.creator.atmProps` (they must also be in `Config.atm.models`). Branches have a name, teller model,
 whether they open accounts, and a map blip. Branches in `config.lua` are listed too: moving or editing one saves a changed copy, and you can turn them off.
@@ -230,7 +272,7 @@ Clicking a transaction opens its details: who did it (with their rank), the reas
 ## Logs
 
 Who did what with the bank: cash, transfers, collected paychecks, cards, stolen and locked cards, bills, price lists, department money (payroll,
-bonuses, cards, ranks), accounts, large amounts and everything admins change. They go to the ox_lib logger, Discord and / or the console
+bonuses, cards, ranks), what the governor does, accounts, large amounts and everything admins change. They go to the ox_lib logger, Discord and / or the console
 (`Config.logs`). For Discord put the webhook in **server.cfg**, never in config.lua:
 
 ```cfg

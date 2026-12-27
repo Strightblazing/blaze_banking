@@ -40,6 +40,11 @@ local function checks()
         for _, r in ipairs({ 'cd_dispatch', 'sd-alerts', 'ps-dispatch' }) do if not found and running(r) and (S.provider == 'auto' or S.provider == r) then found = r end end
         add((found or S.provider == 'auto') and 'ok' or 'bad', 'Stolen card alerts', found and ('Sent with ' .. found) or S.provider == 'auto' and 'No dispatch script runs, so police get a notification and a blip' or (S.provider .. ' isn\'t running, so police get a notification and a blip'))
     end
+    if Config.government.enabled ~= false and Gov.on('requests') then
+        add(#Locations.desks > 0 and 'ok' or 'info', 'Governor\'s request pad', #Locations.desks > 0 and ('%d placed'):format(#Locations.desks) or 'None placed yet, so department bosses can\'t ask for state money. Banking creator > Request pads')
+        local form = Config.government.office.formItem or 'blaze_approval'
+        if Gov.on('approvalForm') then add(ItemExists(form) and 'ok' or 'bad', ItemExists(form) and 'Approval form item' or 'Approval form item is missing', ItemExists(form) and form or ('Add "%s" to ox_inventory/data/items.lua (README > Items). Requests work without it, there\'s just no paper copy.'):format(form)) end
+    end
     if running('bs_billing') then add('info', 'bs_billing is running', 'Its invoices show next to ours.') end
     local jobs = GetFrameworkGroups()
     local lost, seen = {}, {}
@@ -229,7 +234,7 @@ admin('adminSociety', function(_, id)
     local acc = type(id) == 'string' and Bank.accounts[id]
     if not acc then return false, 'That account doesn\'t exist.' end
     local jobs = GetFrameworkGroups()
-    return { id = id, name = Bank.accountName(id) or id, amount = acc.amount, frozen = acc.frozen == true, job = jobs[id] ~= nil, mode = Collect.mode(id), collectOn = Collect.enabled(),
+    return { id = id, name = Bank.accountName(id) or id, amount = acc.amount, frozen = acc.frozen == true, job = jobs[id] ~= nil, made = NewJobs[id] ~= nil, mode = Collect.mode(id), collectOn = Collect.enabled(),
         cards = scalar("SELECT COUNT(*) FROM blaze_bank_cards WHERE account = ? AND kind = 'dept' AND status = 'active'", { id }), staff = jobs[id] and #GetOnlineMembers(id) or nil, history = lastLines(acc.transactions) }
 end)
 

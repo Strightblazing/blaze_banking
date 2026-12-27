@@ -32,7 +32,7 @@ local function hourlyRate(grade)
     return math.floor((grade and grade.payment or 0) * (60 / Econ.interval()))
 end
 
---- Pay an employee from the society: income tax (Blaze Economy), stub, history lines.
+--- Pay an employee from the society: income tax, stub, history lines.
 --- Returns ok, msg, net
 function Society.pay(job, cid, gross, kind, opts)
     opts = opts or {}
@@ -42,7 +42,7 @@ function Society.pay(job, cid, gross, kind, opts)
     if gross > cap then return false, ('At most %s per person.'):format(money(cap)) end
     if Bank.isFrozen(job) then return false, 'The department account is frozen.' end
     if not RemoveAccountMoney(job, gross) then return false, ('%s doesn\'t have %s.'):format(Bank.accountName(job), money(gross)) end
-    local tax = PR.tax and Econ.tax(gross, 'income') or 0
+    local tax = PR.tax and not (Gov and Gov.exempt(job)) and Econ.tax(gross, 'income') or 0
     local net = gross - tax
     if not AddBankByCid(cid, net, kind == 'bonus' and 'bonus' or 'payroll') then
         AddAccountMoney(job, gross)
@@ -87,6 +87,8 @@ local function weekTotals(list, since)
     end
     return inn, out
 end
+
+Society.weekTotals = weekTotals
 
 function Society.data(src, job)
     local acc = Bank.accounts[job]
@@ -310,7 +312,8 @@ end
 
 local function taxByKind(since)
     local ok, rows = pcall(function()
-        return MySQL.query.await('SELECT kind, SUM(amount) AS total FROM blaze_economy_tax WHERE ts >= FROM_UNIXTIME(?) GROUP BY kind ORDER BY total DESC', { since })
+        return MySQL.query.await(Econ.on() and 'SELECT kind, SUM(amount) AS total FROM blaze_economy_tax WHERE ts >= FROM_UNIXTIME(?) GROUP BY kind ORDER BY total DESC'
+            or 'SELECT kind, SUM(amount) AS total FROM blaze_bank_tax WHERE created_at >= ? GROUP BY kind ORDER BY total DESC', { since })
     end)
     local out = {}
     if ok and rows then for _, r in ipairs(rows) do out[#out + 1] = { kind = r.kind, total = tonumber(r.total) or 0 } end end
@@ -361,6 +364,6 @@ lib.callback.register('blaze_banking:server:city', function(src)
     return {
         cityLabel = city and city.name or 'City', cityBalance = city and city.amount or 0, cityIn = cityIn, cityOut = cityOut,
         taxes = taxByKind(since), departments = depts, recent = recent, economyOn = Econ.on(),
-        rates = Econ.on() and { income = Econ.rate('income'), sales = Econ.rate('sales'), transfer = Econ.rate('transfer'), business = Econ.rate('business') } or nil,
+        rates = (Econ.on() or Gov) and { income = Econ.rate('income'), sales = Econ.rate('sales'), transfer = Econ.rate('transfer'), business = Econ.rate('business') } or nil,
     }
 end)

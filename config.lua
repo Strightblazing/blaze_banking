@@ -187,7 +187,7 @@ Config = {
         discord = { enabled = 'auto', convar = 'blaze_banking_webhook', name = 'Blaze Banking', intervalSeconds = 3 }, -- 'auto' = on once the webhook is set
         minAmount = 1000,   -- deposits, withdrawals and transfers under this aren't logged. 0 = log all of them
         bigAmount = 50000,  -- anything this big gets its own line, also when another script moved it. 0 = off
-        events = { cash = true, transfer = true, paycheck = true, card = true, security = true, bill = true, society = true, account = true, prices = true, big = true, admin = true },
+        events = { cash = true, transfer = true, paycheck = true, card = true, security = true, bill = true, society = true, account = true, prices = true, government = true, big = true, admin = true },
     },
 
     bills = {
@@ -259,7 +259,7 @@ Config = {
     reset = { enabled = true, command = 'bankreset', group = 'group.admin' },
 
     ---------------------------------------------------------------------------
-    -- Placing ATMs and bank branches in game: /bankadmin > ATMs and branches. Saved in the database.
+    -- Placing ATMs and bank branches in game: /bankadmin > Banking creator. Saved in the database.
     ---------------------------------------------------------------------------
     creator = {
         tellerModel = 'u_m_m_bankman',
@@ -277,15 +277,46 @@ Config = {
     },
 
     ---------------------------------------------------------------------------
-    -- Government: these jobs get a read-only City view (city account, tax income,
-    -- every department's balance, payroll and department card spending).
-    -- minGrade = lowest grade that sees it.
+    -- Governor's Office (/governor): these jobs set the taxes, pay the departments, answer fund requests and speak to the city.
+    -- jobs = lowest grade that gets in. The boss grade can do everything and picks what the other ranks may do.
+    -- Everything here can be switched on or off in game: /bankadmin > Settings > Governor's Office / Government and taxes.
     ---------------------------------------------------------------------------
     government = {
         enabled = true,
         jobs = { mayor = 0, governor = 0 },
-        cityAccount = 'city', -- Blaze Economy's city account
-        departments = { 'police', 'ambulance', 'firefighter' }, -- shown first; every other job account is listed after
+        cityAccount = 'city', -- the treasury: every tax goes into this account
+        cityLabel = 'State treasury',
+        stateLabel = 'State of San Andreas',
+        departments = { 'police', 'ambulance', 'firefighter' }, -- can get a daily share of the taxes
+        -- Starting tax rates in %. 0 = nobody pays anything until the governor signs the first Tax Order.
+        -- Not used while Blaze Economy runs (it has its own).
+        rates = { income = 0, sales = 0, business = 0, transfer = 0, vehicle = 0, property = 0 },
+        rateMax = { income = 20, sales = 15, business = 25, transfer = 5, vehicle = 2, property = 3 }, -- the governor can't go above these
+        salesTax = true,      -- on ox_inventory shops (cash), and shops that call the AddTax export
+        billTax = true,       -- business tax on paid bills (departments don't pay it)
+        weeklyTax = true,     -- vehicle and property tax, taken from the bank once a week (Qbox only)
+        weeklyDay = 0,        -- 0 = Sunday ... 6 = Saturday
+        weeklyHour = 4,
+        weeklySkipInactive = 7, -- days: people who haven't played for this long don't pay
+        taxExempt = { unemployed = true }, -- jobs that pay no income tax
+        office = {
+            enabled = true,        -- off: only the old read-only City books
+            command = 'governor',
+            taxes = true,          -- change tax rates
+            rateHours = 24,        -- hours between two changes (0 = any time)
+            budgets = true,        -- daily share of the taxes for each department
+            budgetHour = 6,
+            send = true,           -- send money from the treasury
+            requests = true,       -- department bosses ask for money on the pad (/bankadmin > Banking creator)
+            maxRequest = 1000000,
+            autoApprove = true,    -- let the governor have small requests approved by themselves
+            approvalForm = true,   -- the signed form as an item
+            formItem = 'blaze_approval',
+            announcements = true,
+            announceMinutes = 15,
+            money = true,          -- the City money page
+            publicRates = true,    -- the governor may show the rates in everyone's bank app
+        },
     },
 
     ---------------------------------------------------------------------------

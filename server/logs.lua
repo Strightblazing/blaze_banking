@@ -13,9 +13,9 @@ L.events = L.events or {}
 Logs = {}
 
 local COLOURS = { cash = 0x8F99A5, transfer = 0x5AA9FF, paycheck = 0x3DDC84, card = 0xB28DFF, security = 0xE5484D, bill = 0xF0A93B,
-    society = 0x2DD4BF, account = 0x5AA9FF, prices = 0xF0A93B, big = 0xE5484D, admin = 0xFF7A3D, test = 0x8F99A5 }
+    society = 0x2DD4BF, account = 0x5AA9FF, prices = 0xF0A93B, government = 0x1F6FD0, big = 0xE5484D, admin = 0xFF7A3D, test = 0x8F99A5 }
 local TITLES = { cash = 'Cash', transfer = 'Transfer', paycheck = 'Paycheck', card = 'Card', security = 'Card security', bill = 'Bill',
-    society = 'Department', account = 'Account', prices = 'Price list', big = 'Large amount', admin = 'Admin', test = 'Test' }
+    society = 'Department', account = 'Account', prices = 'Price list', government = 'Government', big = 'Large amount', admin = 'Admin', test = 'Test' }
 
 --- "Alex Rivera (ABC12345) [12]"
 function Logs.who(src)

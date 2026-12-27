@@ -375,6 +375,7 @@ local function CreateJobAccount(job, initialBalance)
     return cachedAccounts[job.name]
 end
 exports('CreateJobAccount', CreateJobAccount)
+Bank.createJobAccount = CreateJobAccount
 
 local function getAccountTransactions(account)
     if cachedAccounts[account] then return cachedAccounts[account].transactions end

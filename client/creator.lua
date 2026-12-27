@@ -1,5 +1,5 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
--- /bankadmin > ATMs and branches (admins): place, move, edit and delete ATMs and bank branches with ox_lib menus.
+-- /bankadmin > Banking creator (admins): place, move, edit and delete ATMs, bank branches and the governor's request pads with ox_lib menus.
 -- Placing: aim where it goes. Scroll rotates (Shift = fine), PgUp / PgDn raise or lower, E places, Backspace cancels.
 local CR = Config.creator or {}
 local placing = false
@@ -12,7 +12,7 @@ end
 
 local function dist(x, y, z) return #(GetEntityCoords(cache.ped) - vector3(x, y, z)) end
 
-local function notify(msg, kind) lib.notify({ title = 'ATMs and branches', description = msg, type = kind or 'inform' }) end
+local function notify(msg, kind) lib.notify({ title = 'Banking creator', description = msg, type = kind or 'inform' }) end
 
 local function camDir()
     local r = GetGameplayCamRot(2)
@@ -30,7 +30,7 @@ local function aim()
     return hit == 1, pos
 end
 
---- Place something. kind 'atm' (prop) or 'branch' (teller ped). Returns { x, y, z, h } or nil when cancelled.
+--- Place something. kind 'atm' / 'desk' (prop) or 'branch' (teller ped). Returns { x, y, z, h } or nil when cancelled.
 local function place(kind, model, start)
     if placing then return end
     placing = true
@@ -39,7 +39,7 @@ local function place(kind, model, start)
     lib.requestModel(hash, 10000)
     local p = GetEntityCoords(cache.ped)
     local ghost
-    if kind == 'atm' then
+    if kind ~= 'branch' then
         ghost = CreateObjectNoOffset(hash, p.x, p.y, p.z, false, false, false)
     else
         ghost = CreatePed(0, hash, p.x, p.y, p.z, 0.0, false, false)
@@ -60,9 +60,9 @@ local function place(kind, model, start)
         for _, c in ipairs({ 14, 15, 16, 17, 24, 25, 37, 44, 140, 141, 142, 257, 263 }) do DisableControlAction(0, c, true) end
         local hit, pos = aim()
         if hit then
-            if kind == 'atm' then
+            if kind ~= 'branch' then
                 SetEntityCoordsNoOffset(ghost, pos.x, pos.y, pos.z + lift, false, false, false)
-                if lift == 0.0 then PlaceObjectOnGroundProperly(ghost) end
+                if kind == 'atm' and lift == 0.0 then PlaceObjectOnGroundProperly(ghost) end -- a pad stays on the desk you aim at
             else
                 SetEntityCoordsNoOffset(ghost, pos.x, pos.y, pos.z + 1.0 + lift, false, false, false)
             end
@@ -205,6 +205,42 @@ local function branchMenu(b)
 end
 
 ---------------------------------------------------------------------------
+-- Request pads: where department bosses ask the governor for money
+---------------------------------------------------------------------------
+local function deskForm(d)
+    return lib.inputDialog(d and 'Change the pad' or 'Place a request pad', {
+        { type = 'select', label = 'What it looks like', options = Settings.deskProps, default = d and d.model or Settings.deskProps[1].value, required = true },
+        { type = 'input', label = 'Name (only in this menu)', default = d and d.label or 'Governor\'s front desk', required = true, max = 64 },
+    })
+end
+
+local function deskMenu(d)
+    lib.registerContext({ id = 'bb_creator_desk', title = d.label or 'Request pad', menu = 'bb_creator_desks', options = {
+        { title = 'Teleport here', icon = 'location-arrow', onSelect = function() teleport(d.x, d.y, d.z - 0.9, d.h) end },
+        { title = 'Move', description = 'Pick a new spot', icon = 'up-down-left-right', onSelect = function()
+            local at = place('desk', d.model, d)
+            if at then save({ id = d.id, kind = 'desk', model = d.model, x = at.x, y = at.y, z = at.z, h = at.h, label = d.label }) end
+            openCreator('desks')
+        end },
+        { title = 'Change name or look', icon = 'pen', onSelect = function()
+            local v = deskForm(d)
+            if v then save({ id = d.id, kind = 'desk', model = v[1], label = v[2], x = d.x, y = d.y, z = d.z, h = d.h }) end
+            openCreator('desks')
+        end },
+        { title = 'Delete', icon = 'trash', iconColor = '#E5534B', onSelect = function() remove(d, 'pad') openCreator('desks') end },
+    } })
+    lib.showContext('bb_creator_desk')
+end
+
+local function newDesk()
+    local v = deskForm()
+    if not v then return openCreator() end
+    local at = place('desk', v[1])
+    if at then save({ kind = 'desk', model = v[1], label = v[2], x = at.x, y = at.y, z = at.z, h = at.h }) end
+    openCreator('desks')
+end
+
+---------------------------------------------------------------------------
 -- Main menu
 ---------------------------------------------------------------------------
 local function byDistance(list)
@@ -236,15 +272,23 @@ openCreator = function(sub)
     end
     lib.registerContext({ id = 'bb_creator_branches', title = ('Bank branches (%d)'):format(#branches), menu = 'bb_creator', options = brOpts })
 
+    local desks = byDistance(BankPlaced.desks)
+    local dkOpts = { { title = 'Place a request pad', description = 'Aim at a desk in the governor\'s office', icon = 'plus', iconColor = '#FF7A3D', onSelect = newDesk } }
+    for _, d in ipairs(desks) do
+        dkOpts[#dkOpts + 1] = { title = d.label or 'Request pad', description = ('%.0f m away'):format(dist(d.x, d.y, d.z)), icon = 'file-signature', arrow = true, onSelect = function() deskMenu(d) end }
+    end
+    lib.registerContext({ id = 'bb_creator_desks', title = ('Request pads (%d)'):format(#desks), menu = 'bb_creator', options = dkOpts })
+
     lib.registerContext({
-        id = 'bb_creator', title = 'ATMs and branches', menu = parent,
+        id = 'bb_creator', title = 'Banking creator', menu = parent,
         options = {
             { title = 'ATMs', description = ('%d placed · map ATMs work too'):format(#atms), icon = 'credit-card', menu = 'bb_creator_atms', arrow = true },
             { title = 'Bank branches', description = ('%d, move or change any of them'):format(#branches), icon = 'building-columns', menu = 'bb_creator_branches', arrow = true },
+            { title = 'Governor\'s request pads', description = ('%d placed · department bosses ask for state money here'):format(#desks), icon = 'file-signature', menu = 'bb_creator_desks', arrow = true },
             { title = 'How placing works', description = 'Aim · Scroll rotates (Shift fine) · PgUp/PgDn height · E places · Backspace cancels', icon = 'circle-info', readOnly = true },
         },
     })
-    lib.showContext(sub == 'atms' and 'bb_creator_atms' or sub == 'branches' and 'bb_creator_branches' or 'bb_creator')
+    lib.showContext(sub == 'atms' and 'bb_creator_atms' or sub == 'branches' and 'bb_creator_branches' or sub == 'desks' and 'bb_creator_desks' or 'bb_creator')
 end
 
 --- From /bankadmin

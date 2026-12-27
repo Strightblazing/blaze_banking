@@ -1,7 +1,7 @@
 -- blaze_banking | CC BY-NC-SA 4.0 (see LICENSE)
 -- ATMs and bank branches placed in game with /bankadmin (admins). Saved in blaze_bank_locations and sent to every client.
 -- Branches from config.lua (Config.peds) still work; their ids are 'cfg:1', 'cfg:2', ... Placed ones are 'db:<id>'.
-Locations = { atms = {}, branches = {} }
+Locations = { atms = {}, branches = {}, desks = {} } -- desks: the governor's request pads (server/governor.lua)
 local CR = Config.creator or {}
 
 local function row(r)
@@ -11,12 +11,12 @@ local function row(r)
 end
 
 local function load()
-    local atms, branches = {}, {}
+    local atms, branches, desks = {}, {}, {}
     for _, r in ipairs(MySQL.query.await('SELECT * FROM blaze_bank_locations ORDER BY id') or {}) do
         local l = row(r)
-        if l.kind == 'atm' then atms[#atms + 1] = l else branches[#branches + 1] = l end
+        if l.kind == 'atm' then atms[#atms + 1] = l elseif l.kind == 'desk' then desks[#desks + 1] = l else branches[#branches + 1] = l end
     end
-    Locations.atms, Locations.branches = atms, branches
+    Locations.atms, Locations.branches, Locations.desks = atms, branches, desks
 end
 
 --- What clients need (vector4 is sent as a table)
@@ -29,7 +29,7 @@ local function packed()
         end
         return out
     end
-    return { atms = pack(Locations.atms), branches = pack(Locations.branches), hidden = Config.hiddenBranches }
+    return { atms = pack(Locations.atms), branches = pack(Locations.branches), desks = pack(Locations.desks), hidden = Config.hiddenBranches }
 end
 
 local function broadcast() TriggerClientEvent('blaze_banking:client:locations', -1, packed()) end
@@ -58,7 +58,7 @@ function Locations.branch(id)
 end
 
 ---------------------------------------------------------------------------
--- Placing (admins): /bankadmin > ATMs and branches. Every save is checked again here.
+-- Placing (admins): /bankadmin > Banking creator. Every save is checked again here.
 ---------------------------------------------------------------------------
 local isAdmin = Settings.isAdmin
 
@@ -69,6 +69,7 @@ end
 
 local function modelOk(kind, model)
     if type(model) ~= 'string' or #model > 64 or not model:match('^[%w_]+$') then return false end
+    if kind == 'desk' then for _, m in ipairs(Settings.deskProps) do if m.value == model then return true end end return false end
     if kind ~= 'atm' then return true end
     for _, m in ipairs(Settings.atmProps()) do if m == model then return true end end
     return false
@@ -96,13 +97,13 @@ local function cleanLabel(v) return v and Bank.clean(tostring(v)):sub(1, 64) or 
 
 lib.callback.register('blaze_banking:server:creatorSave', function(src, d)
     if not isAdmin(src) or type(d) ~= 'table' then return false, 'Admins only.' end
-    local kind = d.kind == 'atm' and 'atm' or 'branch'
+    local kind = (d.kind == 'atm' or d.kind == 'desk') and d.kind or 'branch'
     local model = d.model or (kind == 'branch' and (CR.tellerModel or 'u_m_m_bankman'))
     if not modelOk(kind, model) then return false, 'That model is not allowed.' end
     local x, y, z, h = tonumber(d.x), tonumber(d.y), tonumber(d.z), tonumber(d.h) or 0.0
     if not (x and y and z) then return false, 'No position.' end
     if #(GetEntityCoords(GetPlayerPed(src)) - vector3(x, y, z)) > 60.0 then return false, 'Too far from you.' end
-    local label = cleanLabel(d.label) or (kind == 'atm' and 'ATM' or 'Bank')
+    local label = cleanLabel(d.label) or (kind == 'atm' and 'ATM' or kind == 'desk' and 'Request pad' or 'Bank')
     local fileNo = d.id and tonumber(tostring(d.id):match('^cfg:(%d+)$')) -- a branch from config.lua: the changed copy takes its place
     if fileNo then
         if kind ~= 'branch' or not Config.peds[fileNo] then return false, 'That branch is gone.' end

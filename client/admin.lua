@@ -49,7 +49,7 @@ RegisterNetEvent('blaze_banking:client:settings', function(list)
     local look, props, faces, places
     for _, c in ipairs(list) do
         look = look or c.path == 'bank' or c.path == 'bankName' or c.path == 'currency' or c.path:find('^colors%.') ~= nil
-        props, faces, places = props or c.path == 'atm.extraModels', faces or c.path == 'atm.portraits', places or c.path == 'hiddenBranches'
+        props, faces, places = props or c.path == 'atm.extraModels', faces or c.path == 'atm.portraits', places or c.path == 'hiddenBranches' or c.path == 'government.enabled' or c.path == 'government.office.enabled'
     end
     if look then SendBankLook() end
     if look or places then RefreshBranches() end
@@ -85,7 +85,7 @@ local function words(f, v)
     if t == 'look' then return lookLabel(v) end
     if t == 'color' or t == 'text' or t == 'item' then return v or 'Not set' end
     if t == 'notes' then return v and 'Photos of game characters' or 'Drawn faces' end
-    if t == 'jobs' and #v == 0 then return 'Every job' end
+    if t == 'jobs' and #v == 0 then return f.none or 'Every job' end
     local n = 0
     for _ in pairs(v or {}) do n = n + 1 end
     if t == 'joblist' or t == 'jobs' then
@@ -423,6 +423,49 @@ local function players(q)
 end
 
 local societies -- forward
+
+---------------------------------------------------------------------------
+-- Add a job: one you already have, or a brand new one, with its account and everything the bank does for a job
+---------------------------------------------------------------------------
+local function addJob()
+    local kind = lib.inputDialog('Add a job', { { type = 'select', label = 'Which job?', required = true, default = 'have', options = {
+        { value = 'have', label = 'A job I already have' }, { value = 'new', label = 'A brand new job' } } } })
+    if not kind then return societies() end
+    local d
+    if kind[1] == 'new' then
+        local a = lib.inputDialog('New job', {
+            { type = 'input', label = 'Name people see', placeholder = 'San Andreas Fire Department', required = true, min = 2, max = 50 },
+            { type = 'input', label = 'Short name', description = 'For commands. Small letters, no spaces', placeholder = 'firefighter', required = true, min = 2, max = 40 },
+            { type = 'textarea', label = 'Ranks and pay', description = 'One per line, lowest first. The last one is the boss', default = 'Recruit = 50\nMember = 75\nSupervisor = 100\nChief = 150', required = true, autosize = true, min = 4, max = 10 },
+        })
+        if not a then return societies() end
+        d = { name = a[2]:lower(), title = a[1], new = { label = a[1], ranks = a[3] } }
+    else
+        local list = {}
+        for _, j in ipairs(info.jobs) do if j.value ~= 'unemployed' then list[#list + 1] = j end end
+        local a = lib.inputDialog('A job I already have', { { type = 'select', label = 'Job', options = list, searchable = true, required = true } })
+        if not a then return societies() end
+        d = { name = a[1], title = jobLabel(a[1]) }
+    end
+    local isDept = false
+    for _, j in ipairs(Settings.get('government.departments') or {}) do isDept = isDept or j == d.name end
+    local looks = {}
+    for i, l in ipairs(Settings.looks) do looks[i] = l end
+    local a = lib.inputDialog(d.title, {
+        { type = 'checkbox', label = 'State department (can get a share of the taxes, pays no business tax)', checked = d.new ~= nil or isDept },
+        { type = 'checkbox', label = 'Can send bills', checked = true },
+        { type = 'select', label = 'Paychecks', options = { { value = 'same', label = 'Like every other job' }, { value = 'deposit', label = 'Direct deposit' }, { value = 'collect', label = 'Collect at the bank' } }, default = 'same', required = true },
+        { type = 'select', label = 'Department card look', options = looks, clearable = true, default = (Settings.get('cards.deptLooks') or {})[d.name] },
+        { type = 'number', label = 'Put starting money in the account', default = 0, min = 0, max = 100000000, icon = 'dollar-sign' },
+    })
+    if not a then return societies() end
+    d.department, d.bills, d.pay, d.look, d.start = a[1] == true, a[2] == true, a[3] ~= 'same' and a[3] or nil, a[4], a[5]
+    if ask('adminJobAdd', d) then
+        local fresh = lib.callback.await('blaze_banking:server:adminInfo', false)
+        if fresh then info = fresh end
+    end
+    societies()
+end
 local function society(id)
     local s = read('adminSociety', id)
     if not s then return end
@@ -441,17 +484,23 @@ local function society(id)
                 onSelect = function() ask('adminPayMode', id, s.mode == 'collect' and 'deposit' or 'collect') again() end }
         end
     end
+    if s.made then
+        options[#options + 1] = { title = 'Remove this job', description = 'Made in this menu. Only when nobody has it and the account is empty', icon = 'trash', iconColor = RED, onSelect = function()
+            if sure('Remove ' .. s.name .. '?', 'The job and its account are gone for good.', 'Remove it') and ask('adminJobRemove', id) then return societies() end
+            again()
+        end }
+    end
     open('bb_admin_society', s.name, 'bb_admin_societies', options, function() societies() end)
 end
 
 societies = function()
     local list = read('adminSocieties')
     if not list then return end
-    local options = {}
+    local options = { { title = 'Add a job', description = 'One you already have, or a brand new one. It gets its own account', icon = 'plus', iconColor = '#FF7A3D', onSelect = addJob } }
     for _, s in ipairs(list) do
         options[#options + 1] = { title = s.name, description = money(s.amount) .. (s.frozen and ' · frozen' or ''), icon = s.job and 'briefcase' or 'landmark', iconColor = s.frozen and BLUE or nil, arrow = true, onSelect = function() society(s.id) end }
     end
-    open('bb_admin_societies', 'Department and business accounts', 'bb_admin', options)
+    open('bb_admin_societies', 'Jobs and department accounts', 'bb_admin', options)
 end
 
 local function prices()
@@ -522,11 +571,11 @@ main = function()
     open('bb_admin', Config.bankName .. ' · setup', nil, {
         { title = 'Setup check', description = bad > 0 and ('%d thing%s to fix'):format(bad, bad == 1 and '' or 's') or 'Everything it needs is there', icon = bad > 0 and 'triangle-exclamation' or 'circle-check', iconColor = bad > 0 and RED or GREEN, arrow = true, onSelect = setupCheck },
         { title = 'Quick setup', description = 'The main choices on one form', icon = 'wand-magic-sparkles', arrow = true, onSelect = quick },
-        { title = 'Settings', description = 'Everything from config.lua', icon = 'sliders', arrow = true, onSelect = settingsMenu },
-        { title = 'ATMs and branches', description = 'Place, move, change and turn off', icon = 'location-dot', arrow = true, onSelect = function() OpenBankCreator('bb_admin') end },
+        { title = 'Settings', description = 'Turn almost any part on or off, and change its numbers', icon = 'sliders', arrow = true, onSelect = settingsMenu },
+        { title = 'Banking creator', description = 'Place and move ATMs, branches and the governor\'s request pad', icon = 'location-dot', arrow = true, onSelect = function() OpenBankCreator('bb_admin') end },
         { title = 'Price lists', description = 'What each job can put on a bill', icon = 'tags', arrow = true, onSelect = prices },
         { title = 'Players', description = 'Balance, cards, history, freeze', icon = 'users', arrow = true, onSelect = function() players() end },
-        { title = 'Department and business accounts', icon = 'briefcase', arrow = true, onSelect = societies },
+        { title = 'Jobs and department accounts', description = 'Add a job with its own account, move money, price lists', icon = 'briefcase', arrow = true, onSelect = societies },
         { title = 'Overview', description = 'How much money there is, and where', icon = 'chart-pie', arrow = true, onSelect = overview },
         { title = 'Admin history', description = 'Who changed what', icon = 'clock-rotate-left', arrow = true, onSelect = log },
         { title = 'Copy or reset settings', icon = 'copy', arrow = true, onSelect = backup },

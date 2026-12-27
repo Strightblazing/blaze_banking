@@ -31,13 +31,16 @@ end
 exports('AddPayStub', Stubs.add)
 
 --- Paycheck for qbx_core's sendPaycheck when Blaze Economy isn't running (README > Paychecks).
---- Pays the bank and writes the stub. With Blaze Economy, keep its PayPaycheck: it sends the stub with the tax.
+--- Takes the governor's income tax, pays the bank and writes the stub. With Blaze Economy, keep its PayPaycheck: it sends the stub with the tax.
 exports('PayPaycheck', function(player, payment)
     payment = math.floor(tonumber(payment) or 0)
     if payment <= 0 or not player then return end
     local job = player.PlayerData.job or {}
-    local held = Collect.pay(player, payment, job.name, job.label) -- deposit, or wait at the bank (Config.paychecks)
-    Stubs.add({ held = held, citizenid = player.PlayerData.citizenid, name = GetCharacterName(player), gross = payment, tax = 0, net = payment, kind = 'paycheck',
+    local tax = Gov and not Gov.exempt(job.name) and Econ.tax(payment, 'income') or 0
+    local net = payment - tax
+    if tax > 0 then Econ.collect('income', payment, tax, job.name) end
+    local held = Collect.pay(player, net, job.name, job.label) -- deposit, or wait at the bank (Config.paychecks)
+    Stubs.add({ held = held, citizenid = player.PlayerData.citizenid, name = GetCharacterName(player), gross = payment, tax = tax, net = net, kind = 'paycheck',
         job = job.name, jobLabel = job.label, gradeLabel = job.grade and job.grade.name, paidFrom = job.name,
         issuedBy = 'Automatic', period = ('Every %d min on duty'):format(math.floor(Econ.interval())) })
 end)

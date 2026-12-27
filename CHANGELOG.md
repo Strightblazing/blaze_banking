@@ -2,15 +2,26 @@
 
 ## 1.5.0 · Major update (2026-12-26)
 
-A new look, a real ATM, paper paychecks, and the whole bank set up in game.
+A new look, a real ATM, paper paychecks, a Governor's Office with taxes, and the whole bank set up in game.
 
 ### Set up in game
-- **/bankadmin:** every setting (with search, quick setup and a setup check), ATMs and branches, price lists, players, department accounts,
+- **/bankadmin:** every setting (with search, quick setup and a setup check), the Banking creator (ATMs and branches), price lists, players, department accounts,
   an overview and an admin history. Changes work at once and are saved in the database. Settings can be copied to another server.
+- **Turn features on or off:** almost everything can be switched in `/bankadmin` > Settings. Cards, PINs, bills, paychecks and signing, savings, taxes, each
+  part of the Governor's Office, sounds, police alerts and logs.
+- **Add a job:** give any job a society account, or make a brand new job with ranks and pay, all in game. No job file to edit and no restart.
 - **Branches from `config.lua`** can be moved, changed or turned off in game.
 - **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
 - **Startup banner:** the server console shows the Blaze Scriptworks logo with your version, bank and account count, and says when an update is
   out (`Config.versionCheck`).
+
+### Governor's Office
+- **/governor** for the mayor and governor: dashboard, city money, announcements, records, and what each rank in the office may do.
+- **Taxes:** income, sales, business, transfer, vehicle and property. The governor signs a Tax Order to change them. They all start at 0%.
+- **Department budgets:** each department gets a daily share of the taxes, and the governor can send money any time.
+- **Fund requests:** department bosses ask for money on a pad you place with the Banking creator. The governor approves, gives less, or denies it with a
+  note. The boss gets a signed approval form as an item (`blaze_approval`, optional, see the README).
+- Works without Blaze Economy. With it, its own rates are used.
 
 ### Look
 - **Pick your bank:** `Config.bank` = `fleeca`, `maze`, `lombank`, `pacific`, `blaine` or `liberty`. It sets the name, colours and mark in
@@ -66,9 +77,9 @@ A new look, a real ATM, paper paychecks, and the whole bank set up in game.
 - A card fee is given back when the card could not be made, and the old card is only cancelled once the new one exists.
 
 ### Changed
-- **/bankcreator is gone:** `/bankadmin` > ATMs and branches does the same. Everything you placed stays.
+- **/bankcreator is gone:** `/bankadmin` > Banking creator does the same. Everything you placed stays.
 - The default bank is now Fleeca instead of Blaze Banking.
-- `Config.creator` no longer has `enabled`, `command` and `group`. New in `config.lua`: `logs`, `versionCheck`, `admin`, `bank`, `banks`, `colors`, `reset`, `cards.designs`,
+- `Config.creator` no longer has `enabled`, `command` and `group`. New in `config.lua`: `government` (rates, limits and the office), `logs`, `versionCheck`, `admin`, `bank`, `banks`, `colors`, `reset`, `cards.designs`,
   `cards.openingDeposit`, `cards.deptLooks`, `cards.stolenAlert`, `atm.sounds`, `atm.portraits`, `atm.extraModels`, `bills.priceEditor` and four `paychecks` options.
 
 ## 1.4.0 (2026-12-21)
