@@ -46,7 +46,7 @@ Config = {
         -- department cards (issued by a boss, charge the society account)
         -- Designs a player picks from when ordering a debit card. Looks only: every card has the same limits.
         -- id: 'ember', 'night', 'coast' or 'steel' (the artwork is in web/cards.js). price is added to the card fee.
-        -- The first one is what cards made before 1.5.0 look like. Remove a line to stop offering it.
+        -- The first one is what cards made before 2.0.0 look like. Remove a line to stop offering it.
         designs = {
             { id = 'ember', label = 'Contour',     price = 0 },
             { id = 'night', label = 'Night Shift', price = 250 },

@@ -1,25 +1,23 @@
 # Changelog
 
-## 1.5.0 · Major update (unreleased)
+## 2.0.0 · Major update (2026-12-26)
 
+A new look, a real ATM, paper paychecks, and the whole bank set up in game.
+
+### Set up in game
+- **/bankadmin:** every setting (with search, quick setup and a setup check), ATMs and branches, price lists, players, department accounts,
+  an overview and an admin history. Changes work at once and are saved in the database. Settings can be copied to another server.
+- **Branches from `config.lua`** can be moved, changed or turned off in game.
+- **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
+
+### Look
 - **Pick your bank:** `Config.bank` = `fleeca`, `maze`, `lombank`, `pacific`, `blaine` or `liberty`. It sets the name, colours and mark in
   the app, on the ATM and on the cards. Edit them or add your own in `Config.banks`; `Config.bankName` still overrides the name.
-  The default is now Fleeca instead of Blaze Banking.
-- **/bankadmin:** set up the whole bank in game. Every setting (with search, quick setup and a setup check), ATMs and branches, price lists, players,
-  department accounts, an overview and an admin history. Changes work at once and are saved in the database.
-- **/bankcreator is gone:** `/bankadmin` > ATMs and branches does the same. Everything you placed stays.
-- **Frozen accounts** now really stop withdrawals, transfers, payroll and department cards.
 - **New Overview:** your card next to the balance, one row of actions (Send, Pay a bill, Save, Deposit, Withdraw), a slim line for waiting
-  paychecks and icons on your other accounts. Cash on hand in the menu shows the amount only.
-- **Who can touch the money:** switches per rank, and withdrawing is Not allowed, Daily limit or No limit instead of 0 and -1. Change several
-  ranks, then save them together.
-- **/bill:** picking someone opens your price list, sorted into groups. Tap items to add them, tap again for one more; long lists have a search.
-- **Price lists in game:** bosses add, change, group and remove their job's prices in `/bill` > Price list (`Config.bills.priceEditor`). The lists in
-  `Config.bills.presets` are the starting point.
-- **Collecting paychecks:** an envelope with a paper check for each paycheck. Sign the back with your own drawn signature (saved per character), then deposit
-  or cash it, one by one or all at once. `Config.paychecks.sign = false` turns signing off.
-- **Your choice:** players pick direct deposit or collect at the bank for themselves (`Config.paychecks.playerChoice`), and get told when a paycheck is waiting.
-- Paychecks say what they're for ("Operational payroll", `Config.paychecks.memo` and `memos` per job).
+  paychecks and icons on your other accounts.
+- Pages keep their scroll position when something on them changes, and Blaze HUD hides while the bank or ATM is open.
+
+### Cards
 - **Ordering a card:** four designs to pick from, a card you can tilt and flip, a daily ATM limit, and you hold a button to
   burn the card in. Designs are looks only and their prices are in `Config.cards.designs`.
 - **First card:** put cash in while you set it up (`openingDeposit`), then an animated welcome with your bank name.
@@ -28,12 +26,39 @@
   is in `Config.cards.deptLooks`.
 - **Stolen cards:** when someone else tries a card that was reported lost or stolen, there is a chance the police get a call
   (`Config.cards.stolenAlert`: cd_dispatch, sd-alerts, ps-dispatch or a notification).
-- **New ATM:** a real machine with a screen and side buttons, a metal keypad (or your keyboard), a slot your card slides into,
-  cash from the shutter and a printed receipt. Amounts are typed on the keypad. Sounds: `Config.atm.sounds`.
-  Cards are pushed into the slot and handed back, San Andreas banknotes ($1 to $100, each with a GTA character the game photographs itself (`Config.atm.portraits`), a landmark and the state outline) are counted out one by one (click them to take them) and fed in on
-  deposits, and a waiting screen plays until a card goes in.
-- **/bankreset [player id]** (admins) puts a character back to never having had a card. It asks first and keeps a copy.
+
+### ATM
+- **A real machine** with a screen and side buttons, a metal keypad (or your keyboard), a slot your card slides into, cash from the
+  shutter and a printed receipt. Sounds: `Config.atm.sounds`.
+- **San Andreas banknotes** ($1 to $100), counted out one by one and fed in on deposits. Each has a landmark, the state outline and a
+  GTA character the game photographs itself (`Config.atm.portraits`).
+- A waiting screen plays until a card goes in.
+
+### Paychecks
+- **Paper checks:** an envelope with a check for each paycheck. Sign the back with your own drawn signature (saved per character), then
+  deposit or cash it, one by one or all at once. `Config.paychecks.sign = false` turns signing off.
+- **Your choice:** players pick direct deposit or collect at the bank for themselves (`Config.paychecks.playerChoice`), and get told
+  when a paycheck is waiting.
+- Paychecks say what they're for ("Operational payroll", `Config.paychecks.memo` and `memos` per job).
+
+### Bills
+- **/bill:** picking someone opens your price list, sorted into groups. Tap items to add them, tap again for one more; long lists have a search.
+- **Price lists in game:** bosses add, change, group and remove their job's prices in `/bill` > Price list (`Config.bills.priceEditor`).
+  The lists in `Config.bills.presets` are the starting point.
+
+### Department money
+- **Who can touch the money:** switches per rank, and withdrawing is Not allowed, Daily limit or No limit instead of 0 and -1. Change
+  several ranks, then save them together.
+
+### Fixed
+- **Frozen accounts** now really stop withdrawals, transfers, payroll and department cards.
 - A card fee is given back when the card could not be made, and the old card is only cancelled once the new one exists.
+
+### Changed
+- **/bankcreator is gone:** `/bankadmin` > ATMs and branches does the same. Everything you placed stays.
+- The default bank is now Fleeca instead of Blaze Banking.
+- `Config.creator` no longer has `enabled`, `command` and `group`. New in `config.lua`: `admin`, `bank`, `banks`, `colors`, `reset`, `cards.designs`,
+  `cards.openingDeposit`, `cards.deptLooks`, `cards.stolenAlert`, `atm.sounds`, `atm.portraits`, `atm.extraModels`, `bills.priceEditor` and four `paychecks` options.
 
 ## 1.4.0 (2026-12-21)
 
