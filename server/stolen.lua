@@ -12,11 +12,12 @@ end
 --- Tell the police, with whatever dispatch script runs. Who gets it and what sends it are the same for every alert from the bank
 function Stolen.dispatch(coords, message, title, code, codeName)
     local jobs = A.jobs or { 'police' }
+    local icon = codeName == 'blaze_big_deposit' and 108 or 500 -- map icon: a dollar sign for a big deposit, bills for a stolen card
     if use('cd_dispatch') then
         TriggerClientEvent('cd_dispatch:AddNotification', -1, {
             job_table = jobs, coords = coords, title = ('%s - %s'):format(code, title), message = message,
             flash = 0, unique_id = tostring(math.random(1000000, 9999999)), sound = 1,
-            blip = { sprite = 161, scale = 1.0, colour = 1, flashes = false, text = title, time = 5, radius = 0 },
+            blip = { sprite = icon, scale = 0.9, colour = 5, flashes = false, text = title, time = 5, radius = 0 },
         })
         return
     end
@@ -30,7 +31,7 @@ function Stolen.dispatch(coords, message, title, code, codeName)
     if use('ps-dispatch') then
         TriggerEvent('ps-dispatch:server:notify', { message = title, codeName = codeName, code = code, icon = 'fas fa-credit-card',
             priority = 2, coords = coords, information = message, jobs = jobs,
-            alert = { radius = 0, sprite = 161, color = 1, scale = 1.0, length = 3, flash = false } })
+            alert = { radius = 0, sprite = icon, color = 5, scale = 0.9, length = 3, flash = false } })
         return
     end
     local want = {}
