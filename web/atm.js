@@ -381,7 +381,7 @@ function notesFor(n) {
   const small = list.filter((v) => v < 100).slice(-6);
   return list.length > 10 ? Array(10 - small.length).fill(100).concat(small) : list;
 }
-const OUT = 182; // the middle of the shutter in .am-tray
+const OUT = 222; // the middle of the shutter in .am-tray
 /* inside .am-tray, whose top edge is the shutter: x, y = the note's middle */
 const lay = (x, y, tilt, turn, size = 1) => ({ transform: `translate(${x - 97}px,${y - 41}px) rotateX(${tilt}deg) rotateZ(${turn}deg) scale(${size})` });
 const fan = (k, n, w = 1) => (k - (n - 1) / 2 + ((k * 37) % 5 - 2) * 0.16) * w; // a little uneven, like real notes
@@ -430,7 +430,7 @@ function take(el2, n) {
 /* ---------- cash in ----------
    Its own slot. Your cash lies under it as one stack: the more you put in, the thicker it is, with a bank's paper band from $1,000.
    .am-feed is the layer it moves in: its top edge is the slot. */
-const IN = 522, HELD = lay(IN, 108, 20, 90), BITE = lay(IN, 72, 28, 90), EATEN = lay(IN, -140, 40, 90);
+const IN = 522, FIT = 0.76, HELD = lay(IN + 9, 99, 14, 90, FIT), BITE = lay(IN + 9, 72, 20, 90, FIT), EATEN = lay(IN + 9, -120, 26, 90, FIT); // FIT: a thick stack is as wide as the slot
 const VALUES = [100, 50, 20, 10, 5, 1];
 /* how many notes thick it is drawn: real for a few notes, then slower */
 function thick(n) {
@@ -477,7 +477,7 @@ async function feed(n) {
   await Promise.all(on.map(([e, x], i) => {
     setTimeout(() => { if (shown(el)) flick(); }, i * gap);
     setTimeout(() => { if (shown(el)) { mouth(true); click(); whirr(ms * 0.36); } }, i * gap + ms * 0.6);
-    return e.animate([{ ...lay(IN + x, 113, 0, 0), offset: 0, easing: 'cubic-bezier(.3,0,.3,1)' }, { ...lay(IN + x * 0.6 - 34, 84, 8, 38, 1.08), offset: 0.24, easing: 'ease-in-out' }, { ...HELD, offset: 0.46, easing: 'ease-out' }, { ...BITE, offset: 0.58 }, { ...BITE, offset: 0.64, easing: 'cubic-bezier(.4,0,.8,.7)' }, { ...EATEN, offset: 1 }],
+    return e.animate([{ ...lay(IN + x, 113, 0, 0), offset: 0, easing: 'cubic-bezier(.3,0,.3,1)' }, { ...lay(IN + x * 0.6 - 20, 98, 6, 38, 0.84), offset: 0.24, easing: 'ease-in-out' }, { ...HELD, offset: 0.46, easing: 'ease-out' }, { ...BITE, offset: 0.58 }, { ...BITE, offset: 0.64, easing: 'cubic-bezier(.4,0,.8,.7)' }, { ...EATEN, offset: 1 }],
       { duration: ms, delay: i * gap, fill: 'both' }).finished.catch(() => {}).then(() => e.remove());
   }));
   if (!shown(el)) return;
