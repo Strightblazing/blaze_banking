@@ -44,8 +44,8 @@ function build() {
     <div class="am-reader"><span class="am-lab">Card</span><i class="am-mouth"></i><i class="am-slot"></i><i class="am-led"></i></div>
     <div class="am-keys">${KEYS.map(([k, l]) => (k ? `<button type="button" class="am-key num${l ? ' am-' + k : ''}" data-k="${k}">${l || k}</button>` : '<i class="am-blank"></i>')).join('')}<i class="am-blank"></i></div>
     <div class="am-rec"><span class="am-lab">Receipt</span><i class="am-slot"></i></div>
-    <div class="am-cash"><span class="am-lab">Cash</span><i class="am-shut"><i></i></i></div><div class="am-speak"></div><div class="am-note">Check for anything fixed over the card slot. Cover your PIN.</div></div>
-    <div class="am-wal"></div><div class="am-tray" title="Take your cash"></div><div class="am-gate"><div class="am-fly"></div></div>`;
+    <div class="am-cash"><span class="am-lab">Cash</span><i class="am-shut"><i></i></i></div><div class="am-cin"><span class="am-lab">Insert cash</span><i class="am-arr"></i><i class="am-gob"><i></i></i><i class="am-arr"></i></div><div class="am-speak"></div><div class="am-note">Check for anything fixed over the card slot. Cover your PIN.</div></div>
+    <div class="am-wal"></div><div class="am-pile" role="group" aria-label="Your cash"></div><div class="am-feed"></div><div class="am-tray" title="Take your cash"></div><div class="am-gate"><div class="am-fly"></div></div>`;
   el.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }); // keep Enter for the machine
   el.addEventListener('click', (e) => {
     if (e.target.closest('.am-tray') && A.take) return A.take();
@@ -53,13 +53,14 @@ function build() {
     if (!b || b.disabled) return;
     if (b.dataset.k) return press(b.dataset.k);
     if (b.dataset.card) return insert(b);
+    if (b.dataset.note) return feedOne(b);
     if (b.dataset.soft) { const o = A.el.querySelector(`[data-opt="${b.dataset.soft}"]`); if (o && !o.disabled) run(o.dataset.do); return; }
     if (b.dataset.do) run(b.dataset.do);
     if (b.classList.contains('am-paper')) b.remove();
   });
   root.innerHTML = '';
   root.appendChild(el);
-  A = { el, mode: S.view === 'atm' ? 'menu' : 'cards', typed: '', msg: '', busy: false, last: null };
+  A = { el, mode: S.view === 'atm' ? 'menu' : 'cards', typed: '', msg: '', busy: false, last: null, fed: 0, seen: 0, going: 0 }; // fed: notes put in by hand, seen: counted, going: on their way in
   fit();
 }
 function fit() { if (A) A.el.style.setProperty('--k', Math.min(1.6, (innerWidth * 0.96) / W, (innerHeight * 0.96) / HGT)); }
@@ -80,7 +81,7 @@ function draw() {
   const el = A.el, m = A.mode;
   el.dataset.mode = m;
   el.classList.toggle('am-in', !!S.atmCard || !!acc().card && S.view === 'atm');
-  wallet();
+  wallet(); pile();
   clearTimeout(A.back);
   if (m === 'cards') {
     if (!A.msg) return idle();
@@ -90,8 +91,13 @@ function draw() {
   if (m === 'wait') return screen(big('One moment', 'Do not leave the machine.'));
   if (m === 'pin') return screen(`<h1>Enter your PIN</h1><div class="am-pin" aria-label="${S.pin.length} of 4 digits">${[0, 1, 2, 3].map((i) => `<i class="${i < S.pin.length ? 'on' : ''}"></i>`).join('')}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || 'Cover the keypad.')}</p>`, { r3: ['Take card', 'eject'] });
   if (m === 'out' || m === 'in') {
+    if (m === 'in' && A.fed) {
+      const busy = A.going > 0;
+      return screen(`<h1>Put in your cash</h1><div class="am-amt num">${fmt(A.seen)}</div><p class="${A.msg ? 'am-bad' : ''}">${esc(A.msg || (busy ? 'Counting…' : cash() > A.fed ? 'Add more, or press Deposit.' : 'That is all your cash.'))}</p>`,
+        { r2: [`Deposit ${fmt(A.seen)}`, 'confirm', busy], r3: ['Give it back', 'give', busy] });
+    }
     const out = m === 'out', n = +A.typed || 0, top = out ? most() : cash(), over = n > top;
-    return screen(`<h1>${out ? 'How much cash?' : 'How much to put in?'}</h1><div class="am-amt num">${A.typed ? fmt(n) : '$0'}</div><p class="${A.msg || over ? 'am-bad' : ''}">${esc(A.msg || (over ? (out ? `The most you can take is ${fmt(top)}.` : `You have ${fmt(top)} in cash.`) : `Up to ${fmt(top)}. Type it on the keypad.`))}</p>`,
+    return screen(`<h1>${out ? 'How much cash?' : 'Put in your cash'}</h1><div class="am-amt num">${A.typed ? fmt(n) : '$0'}</div><p class="${A.msg || over ? 'am-bad' : ''}">${esc(A.msg || (over ? (out ? `The most you can take is ${fmt(top)}.` : `You have ${fmt(top)} in cash.`) : out ? `Up to ${fmt(top)}. Type it on the keypad.` : 'Click your notes below, or type an amount.'))}</p>`,
       { l3: [out ? `Most: ${fmt(top)}` : `All: ${fmt(top)}`, 'max', top < 1], r2: ['Confirm', 'confirm', !n || over], r3: ['Back', 'menu'] });
   }
   if (m === 'done') return screen(big(!A.last.took ? 'Take your cash' : A.last.out ? 'Anything else?' : 'Cash received', `${fmt(A.last.n)} ${A.last.out ? 'out' : 'in'}. Your balance is ${fmt(acc().balance)}.`), { r2: ['Something else', 'menu'], r3: [outWord(), 'eject'] });
@@ -203,7 +209,7 @@ function press(k) {
   if (k === 'close') return close();
   if (!A || A.busy) return;
   beep();
-  if (k === 'cancel') return A.mode === 'out' || A.mode === 'in' ? run('menu') : run('eject');
+  if (k === 'cancel') return A.mode === 'in' && A.fed ? run('give') : A.mode === 'out' || A.mode === 'in' ? run('menu') : run('eject');
   if (A.mode === 'pin') {
     if (k === 'clear') { S.pin = ''; A.msg = ''; return draw(); }
     if (/^\d$/.test(k) && S.pin.length < 4) { S.pin += k; A.msg = ''; draw(); if (S.pin.length === 4) checkPin(); }
@@ -212,6 +218,7 @@ function press(k) {
   if (A.mode === 'out' || A.mode === 'in') {
     A.msg = '';
     if (k === 'enter') return run('confirm');
+    if (A.mode === 'in' && A.fed) { if (k === 'clear') run('give'); return; } // notes are in: the keypad has nothing to type
     if (k === 'clear') A.typed = '';
     else if (k === 'back') A.typed = A.typed.slice(0, -1);
     else if (A.typed.length < 7) A.typed = String(+(A.typed + k) || '');
@@ -222,9 +229,11 @@ function run(what) {
   if (A.busy) return;
   if (A.take) A.take(); // moving on takes the cash too
   if (what === 'eject') return A.mode === 'pin' ? eject(() => { S.pin = ''; A.msg = ''; A.mode = 'cards'; draw(); }) : eject(close);
+  if (A.going) return;
+  if (what === 'give') return giveBack();
   if (what === 'menu' || what === 'out' || what === 'in') { A.mode = what; A.typed = ''; A.msg = ''; return draw(); }
   if (what === 'max') { A.typed = String(A.mode === 'out' ? most() : cash()); return draw(); }
-  if (what === 'confirm') { const n = +A.typed; if (n > 0 && n <= (A.mode === 'out' ? most() : cash())) move(A.mode === 'out', n); return; }
+  if (what === 'confirm') { const n = A.mode === 'in' && A.fed || +A.typed; if (n > 0 && n <= (A.mode === 'out' ? most() : cash())) move(A.mode === 'out', n); return; }
   if (what.startsWith('cash:')) move(true, +what.slice(5));
 }
 async function checkPin() {
@@ -256,7 +265,9 @@ async function move(out, n) {
   if (res.data) S.data = res.data;
   if (acc().card) acc().card.design = old.design;
   A.last = { out, n, took: !out };
-  await (out ? pay(n) : feed(n));
+  const byHand = !out && A.fed > 0;
+  A.fed = A.seen = 0;
+  await (out ? pay(n) : byHand ? count(n) : feed(n));
   if (!shown(el)) return;
   A.busy = false; A.mode = 'done'; draw();
   receipt(out, n);
@@ -379,6 +390,7 @@ function notesFor(n) {
   const small = list.filter((v) => v < 100).slice(-6);
   return list.length > 10 ? Array(10 - small.length).fill(100).concat(small) : list;
 }
+const OUT = 182; // the middle of the shutter in .am-tray
 /* inside .am-tray, whose top edge is the shutter: x, y = the note's middle */
 const lay = (x, y, tilt, turn, size = 1) => ({ transform: `translate(${x - 97}px,${y - 41}px) rotateX(${tilt}deg) rotateZ(${turn}deg) scale(${size})` });
 const fan = (k, n, w = 1) => (k - (n - 1) / 2 + ((k * 37) % 5 - 2) * 0.16) * w; // a little uneven, like real notes
@@ -404,7 +416,7 @@ async function pay(n) {
   const el2 = lays(list), gap = Math.max(85, 150 - all * 6);
   const last = el2.map((x, k) => {
     setTimeout(() => { if (shown(el)) { flick(); const a = $a('.am-amt'); if (a) a.textContent = fmt(Math.round((n * (k + 1)) / all)); } }, k * gap);
-    return x.animate([lay(270, -62, 50, 0), { ...lay(270 + fan(k, all, 5), 62 + k * 2, 30, fan(k, all, 1.2)), offset: 0.72 }, lay(270 + fan(k, all, 5), 50 + k * 2, 34, fan(k, all, 1.5))],
+    return x.animate([lay(OUT, -62, 50, 0), { ...lay(OUT + fan(k, all, 5), 62 + k * 2, 30, fan(k, all, 1.2)), offset: 0.72 }, lay(OUT + fan(k, all, 5), 50 + k * 2, 34, fan(k, all, 1.5))],
       { duration: 330, delay: k * gap, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' });
   }).pop();
   await last.finished.catch(() => {});
@@ -419,24 +431,94 @@ function take(el2, n) {
   A.take = null; clearTimeout(A.wait); A.last.took = true;
   if (A.mode === 'done') draw();
   flick();
-  const ends = el2.map((x, k) => x.animate([lay(270 + fan(k, all, 5), 50 + k * 2, 34, fan(k, all, 1.5)), { ...lay(270 + fan(k, all, 15), 92 + Math.abs(fan(k, all, 3)), 8, fan(k, all, 6), 1.1), offset: 0.42, easing: 'ease-in' }, lay(270 + fan(k, all, 4), 300, 0, fan(k, all, 2), 1.15)],
+  const ends = el2.map((x, k) => x.animate([lay(OUT + fan(k, all, 5), 50 + k * 2, 34, fan(k, all, 1.5)), { ...lay(OUT + fan(k, all, 15), 92 + Math.abs(fan(k, all, 3)), 8, fan(k, all, 6), 1.1), offset: 0.42, easing: 'ease-in' }, lay(OUT + fan(k, all, 4), 300, 0, fan(k, all, 2), 1.15)],
     { duration: 780, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }));
   setTimeout(() => { if (shown(el)) door(false); }, 420);
   ends[all - 1].finished.then(() => el2.forEach((x) => x.remove())).catch(() => {});
 }
-/* cash in: the notes come up fanned, are squared up, and the machine swallows and counts them */
+/* ---------- cash in ----------
+   Its own slot. Your notes lie under the machine: each one you click turns, goes in short side first and is counted. They're only
+   taken from you when you press Deposit. .am-feed is the layer they move in: its top edge is the slot. */
+const IN = 522, PILE_Y = 116, NW = 136;
+const at = (x, y, tilt, turn, size = 1) => lay(x, y, tilt, turn, size);
+const HELD = at(IN, 104, 22, 90), BITE = at(IN, 70, 30, 90), EATEN = at(IN, -128, 40, 90);
+/* the notes you can still put in */
+function pile() {
+  const p = $a('.am-pile'), on = A.mode === 'in';
+  p.classList.toggle('on', on);
+  if (!on) return;
+  if (!p.firstChild) p.innerHTML = [100, 50, 20, 10, 5, 1].map((v) => `<button type="button" data-note="${v}" aria-label="Put in $${v}">${note(v)}<b class="num">$${v}</b></button>`).join('');
+  [...p.children].forEach((b) => { b.disabled = cash() - A.fed < +b.dataset.note; });
+}
+/* where a note lies on the pile, in .am-feed */
+const spot = (v) => ({ x: 490 + ([100, 50, 20, 10, 5, 1].indexOf(v) - 2.5) * (NW + 12), y: PILE_Y });
+const mouth = (on) => A.el.classList.toggle('am-eat', on);
+function sheet(v) {
+  const x = document.createElement('i');
+  x.innerHTML = note(v);
+  $a('.am-feed').appendChild(x);
+  return x;
+}
+const chirp = () => { tone(1320, 60, 0.03, 'sine'); tone(1760, 80, 0.03, 'sine', 60); };
+async function feedOne(b) {
+  const el = A.el, v = +b.dataset.note;
+  if (A.busy || A.mode !== 'in' || cash() - A.fed < v || A.going > 5) return;
+  A.fed += v; A.going++; A.typed = ''; A.msg = '';
+  pile();
+  if (A.fed === v) draw(); // the first note: the screen switches to counting
+  if (!calm()) {
+    const x = sheet(v), p = spot(v), ms = 820;
+    flick();
+    setTimeout(() => { if (shown(el)) { mouth(true); whirr(230); } }, ms * 0.66);
+    await x.animate([{ ...at(p.x, p.y, 0, 0, NW / 194), offset: 0, easing: 'cubic-bezier(.3,0,.3,1)' }, { ...at((p.x * 2 + IN) / 3, p.y - 34, 10, 34, 0.86), offset: 0.26, easing: 'ease-out' },
+      { ...HELD, offset: 0.52, easing: 'ease-out' }, { ...BITE, offset: 0.64 }, { ...BITE, offset: 0.7, easing: 'cubic-bezier(.4,0,.8,.6)' }, { ...EATEN, offset: 1 }], { duration: ms, fill: 'both' }).finished.catch(() => {});
+    x.remove();
+    if (!shown(el)) return;
+  }
+  A.going--; A.seen += v;
+  if (!A.going) mouth(false);
+  chirp(); draw();
+}
+/* changed your mind: the notes come back out and go to your pocket */
+async function giveBack() {
+  const el = A.el, list = notesFor(A.fed).reverse(), all = list.length;
+  A.busy = true;
+  screen(big('Take your cash back', fmt(A.fed)));
+  if (!calm()) {
+    mouth(true); whirr(200 + all * 60);
+    await Promise.all(list.map((v, k) => {
+      const x = sheet(v), p = spot(v);
+      return x.animate([{ ...EATEN, offset: 0, easing: 'ease-out' }, { ...at(IN + fan(k, all, 2), 96, 22, 90 + fan(k, all, 2)), offset: 0.42 }, { ...at(IN + fan(k, all, 2), 96, 22, 90 + fan(k, all, 2)), offset: 0.55, easing: 'ease-in-out' }, { ...at(p.x, p.y, 0, 0, NW / 194), offset: 1 }],
+        { duration: 1000, delay: k * 70, fill: 'both' }).finished.catch(() => {}).then(() => x.remove());
+    }));
+    if (!shown(el)) return;
+    mouth(false);
+  }
+  A.fed = A.seen = 0; A.busy = false; A.msg = '';
+  draw();
+}
+/* a typed amount: the whole stack is held up, squared, and goes in note by note */
 async function feed(n) {
   if (calm()) return;
-  const el = A.el, list = notesFor(n), all = list.length;
-  screen(big('Put your cash in', 'Hold the notes flat.'));
-  door(true);
-  const el2 = lays(list);
-  const last = el2.map((x, k) => x.animate([{ ...lay(270 + fan(k, all, 15), 300, 0, fan(k, all, 6), 1.15), easing: 'ease-out' }, { ...lay(270 + fan(k, all, 15), 104 + Math.abs(fan(k, all, 3)), 8, fan(k, all, 6), 1.1), offset: 0.34, easing: 'ease-in-out' },
-    { ...lay(270 + fan(k, all, 1), 88 + k, 34, 0), offset: 0.58, easing: 'ease-in-out' }, { ...lay(270 + fan(k, all, 1), 46 + k, 42, 0), offset: 0.74 }, { ...lay(270 + fan(k, all, 1), 46 + k, 42, 0), offset: 0.8, easing: 'linear' }, lay(270 + fan(k, all, 1), -70, 52, 0)], { duration: 1700, fill: 'both' })).pop();
-  setTimeout(() => { if (shown(el)) whirr(400); }, 1330);
-  await last.finished.catch(() => {});
+  const el = A.el, list = notesFor(n).reverse(), all = list.length, gap = 95; // biggest on top: it is the last one drawn
+  screen(big('Put your cash in', 'Short side first.'));
+  const on = list.map((v) => sheet(v));
+  await Promise.all(on.map((x, k) => x.animate([{ ...at(IN + fan(k, all, 14), 330, 0, 90 + fan(k, all, 5), 1.1), easing: 'ease-out' }, { ...at(IN + fan(k, all, 14), 112, 10, 90 + fan(k, all, 5), 1.04), offset: 0.55, easing: 'ease-in-out' }, at(IN + fan(k, all, 0.8), 104, 22, 90)],
+    { duration: 900, fill: 'both' }).finished.catch(() => {})));
   if (!shown(el)) return;
-  el2.forEach((x) => x.remove()); door(false);
+  mouth(true); whirr(all * gap + 200);
+  await Promise.all(on.map((x, k) => {
+    const turn = all - 1 - k; // top note first
+    setTimeout(() => { if (shown(el)) flick(); }, turn * gap);
+    return x.animate([at(IN + fan(k, all, 0.8), 104, 22, 90), { ...BITE, offset: 0.3, easing: 'cubic-bezier(.4,0,.8,.6)' }, EATEN], { duration: 340, delay: turn * gap, fill: 'forwards' }).finished.catch(() => {}).then(() => x.remove());
+  }));
+  if (!shown(el)) return;
+  mouth(false);
+  await count(n);
+}
+async function count(n) {
+  const el = A.el;
+  if (calm()) return;
   for (let k = 1; k <= 8; k++) { counted('Counting', Math.round((n * k) / 8)); flick(); await wait(75); if (!shown(el)) return; }
 }
 function receipt(out, n) {
