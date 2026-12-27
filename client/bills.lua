@@ -251,7 +251,8 @@ local function billForm(draft, targets)
             row('what', { type = 'multi-select', label = 'What is it for?', description = 'Pick one or more. Type to search', options = list, default = #picked > 0 and picked or nil,
                 searchable = true, clearable = true, icon = 'list' })
         end
-        row('own', { type = 'input', label = #presets > 0 and 'Something else (optional)' or 'What is it for?', default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
+        row('own', { type = 'input', label = #presets > 0 and 'Something else (optional)' or 'What is it for?',
+            description = #presets == 0 and draft.as.value ~= 'me' and 'The price list is empty. A boss adds items in /bill > Change prices' or nil, default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
         row('price', { type = 'number', label = #presets > 0 and 'Its price' or 'Price', default = typed.price, min = 0, max = draft.max, icon = 'dollar-sign' })
         if targets then row('note', { type = 'textarea', label = 'Note (optional)', default = typed.note, max = 255, autosize = true }) end
         local v = lib.inputDialog(targets and 'Bill someone' or 'What is it for?', rows)
@@ -333,6 +334,7 @@ local function sendBill(fromMenu)
     if #o.targets == 0 then return notify(('Nobody within %.0f m to bill.'):format(BL.distance or 5.0), 'error') end
     local draft = { target = o.targets[1], as = o.as[1], asList = o.as, items = {}, note = nil, due = o.dueDays, maxDue = o.maxDueDays, max = o.max, maxLines = o.maxLines,
         back = fromMenu and 'bb_bill_main' or nil }
+    if o.offDuty then notify(('You\'re off duty, so this bill is from yourself. Go on duty to use the price list of %s.'):format(o.offDuty)) end
     if billForm(draft, o.targets) then builder(draft) elseif fromMenu then lib.showContext('bb_bill_main') end
 end
 

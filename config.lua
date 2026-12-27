@@ -221,7 +221,7 @@ Config = {
         distance = 5.0,          -- how close the person you bill must be
         maxAmount = 100000,
         personal = true,         -- bill as yourself (money goes to your bank)
-        requireDuty = true,      -- billing for your job needs you on duty
+        requireDuty = false,     -- true = billing for your job needs you on duty (off duty people can only bill as themselves)
         jobs = nil,              -- nil = any job with a society account; or { mechanic = true, ambulance = true }
         maxLines = 8,            -- lines on one bill
         dueDays = 3,             -- default days to pay (0 = no due date); the sender can change it

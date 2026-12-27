@@ -13,6 +13,8 @@
 ### Changed
 - **Simpler `/bill` menu:** plainer words, empty rows are gone, and a business is one row with its prices and bills inside. Billing someone
   is one form: who, what it's for (a dropdown with your price list, with search), your own item and a note.
+- **Bill for your job off duty too.** Before, off duty people could only bill as themselves and didn't see the price list. `requireDuty` (also in
+  `/bankadmin`) brings the old rule back.
 
 ### Fixed
 - The server now refuses bank actions when no bank or ATM is open, and at an ATM until the card and PIN are in.

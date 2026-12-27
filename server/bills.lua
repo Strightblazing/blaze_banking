@@ -402,7 +402,9 @@ lib.callback.register('blaze_banking:server:billOptions', function(src)
         if job and job.name and Bank.accounts[job.name] and BL.requireDuty and not job.onduty then return false, 'Go on duty to bill for your job.' end
         return false, 'You can\'t send bills.'
     end
-    return { targets = targets, as = as, max = maxAmount(), maxLines = BL.maxLines or 8, dueDays = BL.dueDays or 3, maxDueDays = BL.maxDueDays or 14 }
+    -- off duty with the duty rule on: say why the job's price list isn't there
+    local offDuty = not jobOk and BL.requireDuty and job and not job.onduty and Bank.accounts[job.name] and Bank.accountName(job.name) or nil
+    return { offDuty = offDuty, targets = targets, as = as, max = maxAmount(), maxLines = BL.maxLines or 8, dueDays = BL.dueDays or 3, maxDueDays = BL.maxDueDays or 14 }
 end)
 
 lib.callback.register('blaze_banking:server:sendBill', function(src, d)
