@@ -227,11 +227,16 @@ local function billAs(draft, again)
     end }
 end
 
---- The form: who (a new bill only), what for (dropdown with the price list, more than one can be picked), your own item, note.
+--- The form: who (a new bill only), what for (dropdown with the price list, more than one can be picked), your own item (personal bills only), note.
 --- targets = the people nearby, or nil to change what an existing bill is for. Returns false when it was closed.
 local function billForm(draft, targets)
     local heading = #draft.asList == 1 and (draft.as.value == 'me' and 'Bill from yourself' or 'Bill from ' .. draft.as.label) or 'Bill someone'
     local presets, rows, at = draft.as.presets or {}, {}, {}
+    local personal = draft.as.value == 'me' -- a department bills from its price list only
+    if not personal and #presets == 0 then
+        notify(('The price list of %s is empty. A boss adds items in /%s > Change prices.'):format(draft.as.label, BL.command or 'bill'), 'error')
+        return false
+    end
     local typed = {} -- kept when something has to be filled in again
     local picked, prices = {}, {}
     for _, p in ipairs(presets) do prices[p.label] = p.price end
@@ -252,13 +257,12 @@ local function billForm(draft, targets)
             row('what', { type = 'multi-select', label = 'What is it for?', description = 'Pick one or more. Type to search', options = list, default = #picked > 0 and picked or nil,
                 searchable = true, clearable = true, icon = 'list' })
         end
-        row('own', { type = 'input', label = #presets > 0 and 'Something else (optional)' or 'What is it for?',
-            description = #presets == 0 and draft.as.value ~= 'me' and 'The price list is empty. A boss adds items in /bill > Change prices' or nil, default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
-        row('price', { type = 'number', label = #presets > 0 and 'Its price' or 'Price', default = typed.price, min = 0, max = draft.max, icon = 'dollar-sign' })
+        if personal then row('own', { type = 'input', label = #presets > 0 and 'Something else (optional)' or 'What is it for?', default = typed.own, max = 48, placeholder = 'Type your own item', icon = 'pen' })
+        row('price', { type = 'number', label = #presets > 0 and 'Its price' or 'Price', default = typed.price, min = 0, max = draft.max, icon = 'dollar-sign' }) end
         if targets then row('note', { type = 'textarea', label = 'Note (optional)', default = typed.note, max = 255, autosize = true }) end
         local v = lib.inputDialog(targets and heading or 'What is it for?', rows)
         if not v then return false end
-        typed = { who = v[at.who or 0], own = v[at.own], price = v[at.price], note = v[at.note or 0] }
+        typed = { who = v[at.who or 0], own = v[at.own or 0], price = v[at.price or 0], note = v[at.note or 0] }
         picked = at.what and v[at.what] or {}
 
         local own = (typed.own or ''):gsub('^%s+', ''):gsub('%s+$', '')
